@@ -11,6 +11,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -136,7 +137,42 @@ func mutateDeployment(d *appsv1.Deployment, preview *vesperv1alpha1.PreviewEnvir
 	container.SecurityContext = &corev1.SecurityContext{
 		AllowPrivilegeEscalation: ptr.To(false),
 		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
+		RunAsUser:                c.RunAsUser,
 	}
+
+	// Each volume is an emptyDir: created empty with the pod, deleted with
+	// it, and bounded by its size limit. A component without volumes keeps
+	// a pod without any, as before volumes existed.
+	// volumesSize checked every size before anything was created.
+	pod.Volumes, container.VolumeMounts = nil, nil
+	for i, v := range c.Volumes {
+		name := fmt.Sprintf("volume-%d", i)
+		size, _ := v.Size()
+		pod.Volumes = append(pod.Volumes, corev1.Volume{
+			Name:         name,
+			VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: &size}},
+		})
+		container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{Name: name, MountPath: v.Path})
+	}
+}
+
+// volumesSize returns the most disk the volumes of the preview may take on
+// the nodes: the size limit of each volume, times the replicas of its
+// component, since each pod has its own.
+func volumesSize(preview *vesperv1alpha1.PreviewEnvironment) (resource.Quantity, error) {
+	var total resource.Quantity
+	for _, c := range preview.Spec.ComponentList() {
+		for _, v := range c.Volumes {
+			size, err := v.Size()
+			if err != nil {
+				return total, fmt.Errorf("component %s: %w", c.Name, err)
+			}
+			for range max(c.Replicas, 1) {
+				total.Add(size)
+			}
+		}
+	}
+	return total, nil
 }
 
 // namedContainer returns the container called name in pod, adding it if

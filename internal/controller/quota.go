@@ -33,6 +33,9 @@ type Resources struct {
 	// namespace, and QuotaPods their number.
 	QuotaCPU, QuotaMemory resource.Quantity
 	QuotaPods             int64
+	// MaxVolumesSize bounds the sum of the size limits of the volumes of a
+	// preview, over all its pods: they take disk space on the nodes.
+	MaxVolumesSize resource.Quantity
 }
 
 // DefaultResources returns the default bounds: enough for the largest
@@ -47,6 +50,8 @@ func DefaultResources() Resources {
 		QuotaCPU:      resource.MustParse("4"),
 		QuotaMemory:   resource.MustParse("4Gi"),
 		QuotaPods:     10,
+
+		MaxVolumesSize: resource.MustParse("5Gi"),
 	}
 }
 
@@ -62,6 +67,7 @@ func (res Resources) Validate() error {
 		{"cpu request", res.CPURequest}, {"memory request", res.MemoryRequest},
 		{"cpu limit", res.CPULimit}, {"memory limit", res.MemoryLimit},
 		{"cpu quota", res.QuotaCPU}, {"memory quota", res.QuotaMemory},
+		{"volumes size", res.MaxVolumesSize},
 	} {
 		if q.value.Sign() <= 0 {
 			errs = append(errs, fmt.Errorf("%s must be positive, got %s", q.name, q.value.String()))

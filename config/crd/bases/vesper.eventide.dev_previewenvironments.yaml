@@ -158,6 +158,54 @@ spec:
                       maximum: 5
                       minimum: 1
                       type: integer
+                    runAsUser:
+                      description: |-
+                        runAsUser is the user ID the container of the component runs as, for
+                        an image that starts as root by default, such as the official postgres
+                        image (999). The preview namespace refuses root, so it is at least 1.
+                        Unset, the user of the image applies.
+                      format: int64
+                      maximum: 2147483647
+                      minimum: 1
+                      type: integer
+                    volumes:
+                      description: |-
+                        volumes are directories the component can write to, such as the data
+                        of a database. Each one is empty when the pod starts and is deleted
+                        with the pod: its data does not survive a new pod. Paths are unique.
+                        The operator bounds the sum of their sizes for the whole preview.
+                      items:
+                        description: Volume is an empty directory mounted in the container
+                          of a component.
+                        properties:
+                          path:
+                            description: |-
+                              path is where the directory is mounted in the container, an absolute
+                              path such as /var/lib/postgresql/data.
+                            maxLength: 256
+                            minLength: 2
+                            pattern: ^(/[A-Za-z0-9._-]+)+$
+                            type: string
+                            x-kubernetes-validations:
+                            - message: path must not contain . or .. elements
+                              rule: '!self.split(''/'').exists(p, p == ''.'' || p
+                                == ''..'')'
+                          sizeLimit:
+                            description: |-
+                              sizeLimit is the most data the directory may hold, in Mi or Gi, such
+                              as 512Mi or 1Gi. Past it, the pod is evicted.
+                            maxLength: 8
+                            pattern: ^[1-9][0-9]{0,5}(Mi|Gi)$
+                            type: string
+                        required:
+                        - path
+                        - sizeLimit
+                        type: object
+                      maxItems: 5
+                      type: array
+                      x-kubernetes-list-map-keys:
+                      - path
+                      x-kubernetes-list-type: map
                   required:
                   - image
                   - name
