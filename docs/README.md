@@ -13,6 +13,8 @@
 - [Previews from pull requests](github-integration.md): the GitHub
   integration, from the GitHub App to a preview on each pull request, with
   [an example workflow](../examples/github-actions/preview.yml).
+- [Databases in a preview](databases.md): run a database as a component,
+  with its user, a volume and seed data from its image.
 - [Allow a repository](preview-sources.md): the `PreviewSource` of a
   repository, for the GitHub integration of v0.2.
 - [Troubleshooting](troubleshooting.md): what each phase and reason means,

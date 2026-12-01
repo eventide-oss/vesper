@@ -195,6 +195,7 @@ checks), so the operator creates them before the Deployment:
 | Most CPU and memory per container (limits) | `500m`, `512Mi` | `--default-cpu-limit`, `--default-memory-limit` |
 | Sum of the limits of the pods of a preview | `4` CPU, `4Gi` | `--quota-cpu`, `--quota-memory` |
 | Pods of a preview | `10` | `--quota-pods` |
+| Sum of the volumes of a preview, times replicas | `5Gi` | `--max-volumes-size` |
 
 The quota fits the largest preview, 5 replicas, during a rolling update:
 the Deployment then runs up to 7 pods (`maxSurge` of 25%, rounded up), that
