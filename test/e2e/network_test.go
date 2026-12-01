@@ -249,56 +249,10 @@ func expectReachable(t *testing.T, c client.Client, namespace, host string, port
 }
 
 // probe runs a pod in namespace that opens a TCP connection to host:port, and
-// reports whether it connected. The pod meets the restricted Pod Security
-// profile, which preview namespaces enforce.
+// reports whether it connected.
 func probe(t *testing.T, c client.Client, namespace, host string, port int) (bool, error) {
 	t.Helper()
-	ctx := context.Background()
 	script := fmt.Sprintf("sleep %d; nc -z -w %d %s %d",
 		int(probeDelay.Seconds()), int(probeTimeout.Seconds()), host, port)
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, GenerateName: "probe-"},
-		Spec: corev1.PodSpec{
-			RestartPolicy:                corev1.RestartPolicyNever,
-			AutomountServiceAccountToken: ptr.To(false),
-			SecurityContext: &corev1.PodSecurityContext{
-				RunAsNonRoot:   ptr.To(true),
-				RunAsUser:      ptr.To[int64](65534),
-				SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
-			},
-			Containers: []corev1.Container{{
-				Name:    "probe",
-				Image:   "busybox:1.36",
-				Command: []string{"sh", "-c", script},
-				SecurityContext: &corev1.SecurityContext{
-					AllowPrivilegeEscalation: ptr.To(false),
-					Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-				},
-			}},
-		},
-	}
-	if err := c.Create(ctx, pod); err != nil {
-		return false, fmt.Errorf("create probe: %w", err)
-	}
-	defer func() {
-		if err := c.Delete(ctx, pod); err != nil {
-			t.Logf("delete probe %s/%s: %v", namespace, pod.Name, err)
-		}
-	}()
-
-	var phase corev1.PodPhase
-	deadline := time.Now().Add(readyTimeout) // the node may pull the image
-	for {
-		if err := c.Get(ctx, client.ObjectKeyFromObject(pod), pod); err != nil {
-			return false, err
-		}
-		phase = pod.Status.Phase
-		if phase == corev1.PodSucceeded || phase == corev1.PodFailed {
-			return phase == corev1.PodSucceeded, nil
-		}
-		if time.Now().After(deadline) {
-			return false, fmt.Errorf("probe %s/%s still %s after %s", namespace, pod.Name, phase, readyTimeout)
-		}
-		time.Sleep(pollInterval)
-	}
+	return runPod(t, c, namespace, "busybox:1.36", 65534, script)
 }
