@@ -185,6 +185,8 @@ func TestResourcesValidate(t *testing.T) {
 		{"negative memory quota", func(r *Resources) { r.QuotaMemory = resource.MustParse("-1Gi") },
 			"memory quota must be positive"},
 		{"no pods", func(r *Resources) { r.QuotaPods = 0 }, "pod quota must be at least 1"},
+		{"no volumes size", func(r *Resources) { r.MaxVolumesSize = resource.Quantity{} },
+			"volumes size must be positive"},
 		{"request above limit", func(r *Resources) { r.MemoryRequest = resource.MustParse("1Gi") },
 			"memory request 1Gi is more than the memory limit 512Mi"},
 		{"limit above quota", func(r *Resources) { r.CPULimit = resource.MustParse("5") },

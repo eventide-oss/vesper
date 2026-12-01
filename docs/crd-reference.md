@@ -34,6 +34,8 @@ _Appears in:_
 | `replicas` _integer_ | replicas is the number of pods of the component. Defaults to 1, at<br />most 5. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container of the component.<br />Names are unique. Values are stored in plain text in the object: do not<br />put secrets here. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
 | `expose` _boolean_ | expose gives this component the URL of the preview. Exactly one<br />component of a preview is exposed; the others are only reachable<br />inside it. |  | Optional: \{\} <br /> |
+| `runAsUser` _integer_ | runAsUser is the user ID the container of the component runs as, for<br />an image that starts as root by default, such as the official postgres<br />image (999). The preview namespace refuses root, so it is at least 1.<br />Unset, the user of the image applies. |  | Maximum: 2.147483647e+09 <br />Minimum: 1 <br />Optional: \{\} <br /> |
+| `volumes` _[Volume](#volume) array_ | volumes are directories the component can write to, such as the data<br />of a database. Each one is empty when the pod starts and is deleted<br />with the pod: its data does not survive a new pod. Paths are unique.<br />The operator bounds the sum of their sizes for the whole preview. |  | MaxItems: 5 <br />Optional: \{\} <br /> |
 
 
 #### EnvVar
@@ -239,5 +241,22 @@ _Appears in:_
 | --- | --- |
 | `All` | TriggerAll gives every pull request a preview; the label no-preview<br />stops one.<br /> |
 | `Label` | TriggerLabel gives a preview only to the pull requests with the label<br />preview.<br /> |
+
+
+#### Volume
+
+
+
+Volume is an empty directory mounted in the container of a component.
+
+
+
+_Appears in:_
+- [Component](#component)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `path` _string_ | path is where the directory is mounted in the container, an absolute<br />path such as /var/lib/postgresql/data. |  | MaxLength: 256 <br />MinLength: 2 <br />Pattern: `^(/[A-Za-z0-9._-]+)+$` <br />Required: \{\} <br /> |
+| `sizeLimit` _string_ | sizeLimit is the most data the directory may hold, in Mi or Gi, such<br />as 512Mi or 1Gi. Past it, the pod is evicted. |  | MaxLength: 8 <br />Pattern: `^[1-9][0-9]\{0,5\}(Mi\|Gi)$` <br />Required: \{\} <br /> |
 
 

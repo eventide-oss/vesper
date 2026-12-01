@@ -98,6 +98,8 @@ func main() {
 	quantityVar(&res.QuotaMemory, "quota-memory",
 		"Most memory all the pods of a preview may use together (sum of their limits).")
 	flag.Int64Var(&res.QuotaPods, "quota-pods", res.QuotaPods, "Most pods a preview may run, rolling updates included.")
+	quantityVar(&res.MaxVolumesSize, "max-volumes-size",
+		"Most disk the volumes of a preview may take together, on the nodes (sum of their size limits, times replicas).")
 	opts := zap.Options{
 		Development: true,
 	}

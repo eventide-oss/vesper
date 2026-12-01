@@ -122,6 +122,21 @@ func (r *PreviewEnvironmentReconciler) Reconcile(ctx context.Context, req ctrl.R
 func (r *PreviewEnvironmentReconciler) ensureObjects(
 	ctx context.Context, preview *vesperv1alpha1.PreviewEnvironment, expiry time.Time,
 ) (statusUpdate, error) {
+	// Checked before anything is created: volumes too large for the
+	// operator would fill the disks of the nodes.
+	size, err := volumesSize(preview)
+	if err != nil {
+		return statusUpdate{}, err
+	}
+	if limit := r.resources().MaxVolumesSize; size.Cmp(limit) > 0 {
+		tooLarge := condition{metav1.ConditionFalse, vesperv1alpha1.ReasonVolumesTooLarge, fmt.Sprintf(
+			"the volumes of the preview take %s with their replicas, more than the %s the operator allows: "+
+				"lower their sizeLimit or the replicas", size.String(), limit.String())}
+		return statusUpdate{
+			namespace: preview.Status.Namespace, expiresAt: expiry, phase: vesperv1alpha1.PhaseFailed,
+			ready: tooLarge, available: &tooLarge,
+		}, nil
+	}
 	name := NamespaceName(preview.Namespace, preview.Name)
 	owned, err := r.ensureNamespace(ctx, preview, name)
 	if err != nil {

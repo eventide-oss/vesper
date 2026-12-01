@@ -4,8 +4,11 @@
 package v1alpha1
 
 import (
+	"fmt"
+	"regexp"
 	"time"
 
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -143,7 +146,63 @@ type Component struct {
 	// inside it.
 	// +optional
 	Expose bool `json:"expose,omitempty"`
+
+	// runAsUser is the user ID the container of the component runs as, for
+	// an image that starts as root by default, such as the official postgres
+	// image (999). The preview namespace refuses root, so it is at least 1.
+	// Unset, the user of the image applies.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=2147483647
+	RunAsUser *int64 `json:"runAsUser,omitempty"`
+
+	// volumes are directories the component can write to, such as the data
+	// of a database. Each one is empty when the pod starts and is deleted
+	// with the pod: its data does not survive a new pod. Paths are unique.
+	// The operator bounds the sum of their sizes for the whole preview.
+	// +optional
+	// +listType=map
+	// +listMapKey=path
+	// +kubebuilder:validation:MaxItems=5
+	Volumes []Volume `json:"volumes,omitempty"`
 }
+
+// MaxVolumes is the most volumes a component may have. Keep it equal to the
+// MaxItems marker of Component.Volumes.
+const MaxVolumes = 5
+
+// Volume is an empty directory mounted in the container of a component.
+type Volume struct {
+	// path is where the directory is mounted in the container, an absolute
+	// path such as /var/lib/postgresql/data.
+	// +required
+	// +kubebuilder:validation:MinLength=2
+	// +kubebuilder:validation:MaxLength=256
+	// +kubebuilder:validation:Pattern=`^(/[A-Za-z0-9._-]+)+$`
+	// +kubebuilder:validation:XValidation:rule="!self.split('/').exists(p, p == '.' || p == '..')",message="path must not contain . or .. elements"
+	Path string `json:"path"`
+
+	// sizeLimit is the most data the directory may hold, in Mi or Gi, such
+	// as 512Mi or 1Gi. Past it, the pod is evicted.
+	// +required
+	// +kubebuilder:validation:MaxLength=8
+	// +kubebuilder:validation:Pattern=`^[1-9][0-9]{0,5}(Mi|Gi)$`
+	SizeLimit string `json:"sizeLimit"`
+}
+
+// Size returns sizeLimit as a quantity. The schema accepts only a positive
+// number of Mi or Gi; anything else, from an object the API server did not
+// validate, is an error.
+func (v Volume) Size() (resource.Quantity, error) {
+	if !sizeLimitPattern.MatchString(v.SizeLimit) {
+		return resource.Quantity{}, fmt.Errorf("sizeLimit %q of volume %s is not a size in Mi or Gi, such as 1Gi",
+			v.SizeLimit, v.Path)
+	}
+	return resource.ParseQuantity(v.SizeLimit)
+}
+
+// sizeLimitPattern is the pattern of Volume.SizeLimit in the schema.
+var sizeLimitPattern = regexp.MustCompile(`^[1-9][0-9]{0,5}(Mi|Gi)$`)
 
 // ComponentList returns the components of the preview: spec.components, or,
 // for a spec that gives image, one exposed component named app with the
@@ -239,6 +298,10 @@ const (
 	// for example because an object it needs exists and is not Vesper's. The
 	// message gives the error, and the operator retries (Ready).
 	ReasonReconcileError = "ReconcileError"
+	// ReasonVolumesTooLarge means the volumes of the preview, times the
+	// replicas of their components, take more disk than the operator allows
+	// (Ready, Available).
+	ReasonVolumesTooLarge = "VolumesTooLarge"
 	// ReasonExpired means the ttl of the preview has passed: it is being
 	// deleted (Ready).
 	ReasonExpired = "Expired"
