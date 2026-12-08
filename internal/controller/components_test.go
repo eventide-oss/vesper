@@ -8,14 +8,17 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -128,6 +131,38 @@ func TestEnvtestComponentsValidation(t *testing.T) {
 		{"bad env name", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
 			s.Components[1].Env = []vesperv1alpha1.EnvVar{{Name: "1BAD"}}
 		}, "spec.components[1].env"},
+		{"root user", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].RunAsUser = ptr.To[int64](0)
+		}, "spec.components[2].runAsUser"},
+		{"relative volume path", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "data", SizeLimit: "1Gi"}}
+		}, "spec.components[2].volumes[0].path"},
+		{"volume path with ..", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/var/../etc", SizeLimit: "1Gi"}}
+		}, "path must not contain . or .. elements"},
+		{"root volume path", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/", SizeLimit: "1Gi"}}
+		}, "spec.components[2].volumes[0].path"},
+		{"duplicate volume paths", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{
+				{Path: "/data", SizeLimit: "1Gi"}, {Path: "/data", SizeLimit: "2Gi"},
+			}
+		}, "spec.components[2].volumes[1]"},
+		{"no size limit", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/data"}}
+		}, "spec.components[2].volumes[0].sizeLimit"},
+		{"zero size limit", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/data", SizeLimit: "0Gi"}}
+		}, "spec.components[2].volumes[0].sizeLimit"},
+		{"size limit in decimal units", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/data", SizeLimit: "1G"}}
+		}, "spec.components[2].volumes[0].sizeLimit"},
+		{"too many volumes", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			for i := range vesperv1alpha1.MaxVolumes + 1 {
+				s.Components[2].Volumes = append(s.Components[2].Volumes,
+					vesperv1alpha1.Volume{Path: fmt.Sprintf("/data-%d", i), SizeLimit: "1Mi"})
+			}
+		}, "spec.components[2].volumes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -563,5 +598,96 @@ func TestEnvtestKeepsV02Objects(t *testing.T) {
 			t.Errorf("%T written by the upgraded operator: resourceVersion %s, then %s",
 				obj, before, obj.GetResourceVersion())
 		}
+	}
+}
+
+// TestReconcileRendersVolumes checks the pod of a database component: its
+// user, and an emptyDir with its size limit for each volume.
+func TestReconcileRendersVolumes(t *testing.T) {
+	preview := newStackPreview()
+	db := &preview.Spec.Components[2]
+	db.RunAsUser = ptr.To[int64](999)
+	db.Volumes = []vesperv1alpha1.Volume{
+		{Path: "/var/lib/postgresql/data", SizeLimit: "1Gi"}, {Path: "/tmp", SizeLimit: "64Mi"},
+	}
+	r := newReconciler(t, preview)
+	reconcileOnce(t, r)
+
+	var d appsv1.Deployment
+	key := types.NamespacedName{Namespace: NamespaceName("team-a", "pr-42"), Name: "postgres"}
+	if err := r.Get(context.Background(), key, &d); err != nil {
+		t.Fatalf("get deployment: %v", err)
+	}
+	pod := d.Spec.Template.Spec
+	emptyDir := func(size string) corev1.VolumeSource {
+		return corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: ptr.To(resource.MustParse(size))}}
+	}
+	wantVolumes := []corev1.Volume{{Name: "volume-0", VolumeSource: emptyDir("1Gi")}, {Name: "volume-1", VolumeSource: emptyDir("64Mi")}}
+	if !equality.Semantic.DeepEqual(pod.Volumes, wantVolumes) {
+		t.Errorf("volumes = %+v, want %+v", pod.Volumes, wantVolumes)
+	}
+	c := pod.Containers[0]
+	wantMounts := []corev1.VolumeMount{
+		{Name: "volume-0", MountPath: "/var/lib/postgresql/data"}, {Name: "volume-1", MountPath: "/tmp"},
+	}
+	if !reflect.DeepEqual(c.VolumeMounts, wantMounts) {
+		t.Errorf("volume mounts = %+v, want %+v", c.VolumeMounts, wantMounts)
+	}
+	if got := ptr.Deref(c.SecurityContext.RunAsUser, 0); got != 999 {
+		t.Errorf("runAsUser = %d, want 999", got)
+	}
+	// The pod still meets the restricted profile.
+	if !ptr.Deref(pod.SecurityContext.RunAsNonRoot, false) || ptr.Deref(c.SecurityContext.AllowPrivilegeEscalation, true) {
+		t.Errorf("security context = %+v, %+v, want non-root without privilege escalation", pod.SecurityContext, c.SecurityContext)
+	}
+
+	// The other components have neither volumes nor a user.
+	if err := r.Get(context.Background(), types.NamespacedName{Namespace: key.Namespace, Name: "api"}, &d); err != nil {
+		t.Fatalf("get deployment api: %v", err)
+	}
+	if d.Spec.Template.Spec.Volumes != nil || d.Spec.Template.Spec.Containers[0].SecurityContext.RunAsUser != nil {
+		t.Errorf("api has volumes or a user: %+v", d.Spec.Template.Spec)
+	}
+}
+
+func TestVolumesSize(t *testing.T) {
+	preview := newStackPreview()
+	preview.Spec.Components[0].Replicas = 3
+	preview.Spec.Components[0].Volumes = []vesperv1alpha1.Volume{{Path: "/cache", SizeLimit: "100Mi"}}
+	preview.Spec.Components[2].Volumes = []vesperv1alpha1.Volume{
+		{Path: "/data", SizeLimit: "1Gi"}, {Path: "/tmp", SizeLimit: "24Mi"},
+	}
+	got, err := volumesSize(preview)
+	if want := resource.MustParse("1348Mi"); err != nil || got.Cmp(want) != 0 { // 3 × 100Mi + 1Gi + 24Mi
+		t.Errorf("volumesSize = %s, %v, want %s", got.String(), err, want.String())
+	}
+
+	preview.Spec.Components[2].Volumes[0].SizeLimit = "1G"
+	if _, err := volumesSize(preview); err == nil {
+		t.Error("volumesSize accepted a size limit the schema refuses")
+	}
+}
+
+// TestReconcileRefusesVolumesTooLarge: volumes over the bound of the
+// operator fail the preview before anything is created.
+func TestReconcileRefusesVolumesTooLarge(t *testing.T) {
+	preview := newStackPreview()
+	preview.Spec.Components[2].Replicas = 2
+	preview.Spec.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/data", SizeLimit: "3Gi"}}
+	r := newReconciler(t, preview)
+	reconcileOnce(t, r)
+
+	p := getPreview(t, r)
+	if p.Status.Phase != vesperv1alpha1.PhaseFailed {
+		t.Errorf("phase = %s, want Failed", p.Status.Phase)
+	}
+	wantCondition(t, p, "Ready", metav1.ConditionFalse, vesperv1alpha1.ReasonVolumesTooLarge)
+	ready := meta.FindStatusCondition(p.Status.Conditions, vesperv1alpha1.ConditionReady)
+	if want := "the volumes of the preview take 6Gi with their replicas, more than the 5Gi"; !strings.Contains(ready.Message, want) {
+		t.Errorf("message = %q, want it to contain %q", ready.Message, want)
+	}
+	err := r.Get(context.Background(), types.NamespacedName{Name: NamespaceName("team-a", "pr-42")}, &corev1.Namespace{})
+	if !apierrors.IsNotFound(err) {
+		t.Errorf("get preview namespace: %v, want NotFound", err)
 	}
 }

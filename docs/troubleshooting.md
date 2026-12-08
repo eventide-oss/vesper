@@ -154,6 +154,17 @@ kubectl logs -n "$NS" deploy/app
 Correcting the preview (its image, its port, its replicas) starts a new
 rollout; there is nothing to restart by hand.
 
+### Failed `VolumesTooLarge`
+
+The volumes of the preview, times the replicas of their components, take
+more disk than the operator allows, 5Gi by default. Each pod has its own
+copy of the volumes of its component, on the disk of its node. The operator
+creates nothing for the preview, and the message gives both sizes.
+
+Lower the `sizeLimit` of the volumes, or the `replicas` of a component that
+has volumes; or raise `--max-volumes-size` on the operator and restart it.
+See [databases in a preview](databases.md#give-it-a-volume).
+
 ### Failed `NamespaceConflict`
 
 The namespace the preview needs exists, and Vesper did not create it for this

@@ -21,6 +21,7 @@ set -euo pipefail
 cluster="${E2E_CLUSTER:-vesper-e2e}"
 context="kind-${cluster}"
 image="vesper-manager:e2e" # must match test/e2e/kustomization.yaml
+seed_image="vesper-e2e/seed:e2e" # must match test/e2e/components_test.go
 operator_namespace="vesper-system"
 operator_deployment="vesper-controller-manager"
 kustomize="${KUSTOMIZE:-bin/kustomize}"
@@ -93,6 +94,9 @@ go build -o "$vesperctl" ./cmd/vesperctl
 echo "--- build the operator image $image"
 docker build -t "$image" .
 
+echo "--- build the seed image $seed_image"
+docker build -t "$seed_image" test/e2e/testdata/seed
+
 echo "--- create the kind cluster $cluster, with $cni"
 cp hack/kind-config.yaml "$kind_config"
 if [ "$cni" != kindnet ]; then
@@ -101,7 +105,7 @@ if [ "$cni" != kindnet ]; then
 	printf 'networking:\n  disableDefaultCNI: true\n  podSubnet: 192.168.0.0/16\n' >>"$kind_config"
 fi
 kind create cluster --name "$cluster" --config "$kind_config"
-kind load docker-image "$image" --name "$cluster"
+kind load docker-image "$image" "$seed_image" --name "$cluster"
 
 case "$cni" in
 calico)
