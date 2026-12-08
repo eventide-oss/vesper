@@ -23,7 +23,7 @@ Closes #
 - [ ] Branch name follows `<type>/<issue-number>-<description>`
 - [ ] Commits follow Conventional Commits and end with the `Signed-off-by` (DCO) and `Co-authored-by` trailers
 - [ ] The change is small and focused on one thing
-- [ ] Tests added or updated, and `go test -race ./...` passes
+- [ ] Tests added or updated; the tests of the changed packages pass locally, and CI is green
 - [ ] Security review done (`.claude/skills/security-review/SKILL.md`)
 - [ ] Docs updated if behavior changed
 - [ ] Labels set: one `type/` label and at least one `area/` label
