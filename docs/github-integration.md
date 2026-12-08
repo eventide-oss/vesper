@@ -227,8 +227,10 @@ The application must run as a non-root user, and listen on a port above
 `nginxinc/nginx-unprivileged` serves on port 8080 as user 101.
 
 Copy [the example workflow](../examples/github-actions/preview.yml) to
-`.github/workflows/preview.yml` in the repository, and set `IMAGE` to the
-image of the application, in lowercase, such as `ghcr.io/acme/app`. It runs
+`.github/workflows/preview.yml` in the repository, and set `image` in its
+matrix to the image of the application, in lowercase, such as
+`ghcr.io/acme/app`; a [stack of several services](preview-sources.md#several-services)
+lists one entry per image it builds. It runs
 on each pull request, builds the image and pushes it as
 `ghcr.io/acme/app:pr-<number>-<head commit>`. It pins each action to a commit
 and has the least rights: it reads the code and writes packages, nothing
