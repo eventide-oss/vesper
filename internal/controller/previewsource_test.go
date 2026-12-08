@@ -27,6 +27,22 @@ func validSourceSpec() vesperv1alpha1.PreviewSourceSpec {
 	}
 }
 
+// stack makes s a source of three components: a web and an API built for
+// each commit, and a fixed database.
+func stack(s *vesperv1alpha1.PreviewSourceSpec) {
+	s.Image = ""
+	s.Defaults.Components = []vesperv1alpha1.ComponentTemplate{
+		{Name: "web", Image: "ghcr.io/acme/web:pr-{{number}}-{{sha}}", Port: 3000, Expose: true},
+		{Name: "api", Image: "ghcr.io/acme/api:pr-{{number}}-{{sha}}"},
+		{Name: "postgres", Image: "postgres:17.2", Port: 5432},
+	}
+}
+
+// withStack applies stack, then f.
+func withStack(f func(*vesperv1alpha1.PreviewSourceSpec)) func(*vesperv1alpha1.PreviewSourceSpec) {
+	return func(s *vesperv1alpha1.PreviewSourceSpec) { stack(s); f(s) }
+}
+
 // createSource creates a PreviewSource named name, and deletes it at the end
 // of the test: it is cluster-scoped, so names must not collide between tests.
 func createSource(t *testing.T, name string, spec vesperv1alpha1.PreviewSourceSpec) (*vesperv1alpha1.PreviewSource, error) {
@@ -84,6 +100,10 @@ func TestEnvtestPreviewSourceAccepts(t *testing.T) {
 		}},
 		{"workflow in yaml", func(s *vesperv1alpha1.PreviewSourceSpec) { s.BuildWorkflow = "build-preview.yaml" }},
 		{"longest ttl", func(s *vesperv1alpha1.PreviewSourceSpec) { s.Defaults.TTL = &ttl }},
+		{"three components", stack},
+		{"components with a fixed image per pull request", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[2].Image = "ghcr.io/acme/seed:pr-{{number}}"
+		})},
 	}
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -146,6 +166,32 @@ func TestEnvtestPreviewSourceValidation(t *testing.T) {
 		{"bad env name", "", func(s *vesperv1alpha1.PreviewSourceSpec) {
 			s.Defaults.Env = []vesperv1alpha1.EnvVar{{Name: "1BAD"}}
 		}, "spec.defaults.env"},
+		{"image and components", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Image = "ghcr.io/acme/app:{{sha}}"
+		}), "not both"},
+		{"neither image nor components", "", func(s *vesperv1alpha1.PreviewSourceSpec) { s.Image = "" }, "not both"},
+		{"no component with sha", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[0].Image = "ghcr.io/acme/web:pr-{{number}}"
+			s.Defaults.Components[1].Image = "ghcr.io/acme/api:v1"
+		}), "at least one component image must contain {{sha}}"},
+		{"component with latest", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[2].Image = "postgres:latest"
+		}), "must not use the tag latest"},
+		{"component without tag", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[2].Image = "postgres"
+		}), "valid image reference"},
+		{"component with an unknown placeholder", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[1].Image = "ghcr.io/acme/api:{{branch}}-{{sha}}"
+		}), "the only placeholders"},
+		{"two components exposed", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[1].Expose = true
+		}), "exactly one component"},
+		{"components with a default port", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Port = 3000
+		}), "in each component"},
+		{"components with a default env", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Env = []vesperv1alpha1.EnvVar{{Name: "APP_ENV"}}
+		}), "in each component"},
 		{"name over 40 characters", strings.Repeat("a", 41), nil, "at most 40"},
 		{"name with a dot", "acme.app", nil, "at most 40"},
 	}

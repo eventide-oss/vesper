@@ -235,7 +235,7 @@ func (r *Reconciler) apply(ctx context.Context, log logr.Logger,
 			*decisionOut = Decision{Action: ActionKeep, Reason: "expired"}
 			return reconcile.Result{}, nil
 		}
-		log.Info("creating the preview", "image", decision.Preview.Spec.Image)
+		log.Info("creating the preview", "images", previewImages(decision.Preview))
 		if err := r.Client.Create(ctx, decision.Preview); err != nil {
 			if apierrors.IsNotFound(err) {
 				return reconcile.Result{}, fmt.Errorf("create preview %s: does the namespace %s of the PreviewSource %s exist? %w",
@@ -249,7 +249,7 @@ func (r *Reconciler) apply(ctx context.Context, log logr.Logger,
 		log.V(1).Info("preview up to date")
 		return reconcile.Result{}, nil
 	}
-	log.Info("updating the preview", "image", decision.Preview.Spec.Image, "ttl", decision.Preview.Spec.TTL.Duration.String())
+	log.Info("updating the preview", "images", previewImages(decision.Preview), "ttl", decision.Preview.Spec.TTL.Duration.String())
 	current.Spec = decision.Preview.Spec
 	if current.Labels == nil {
 		current.Labels = map[string]string{}
@@ -326,4 +326,14 @@ func changed(current, desired *vesperv1alpha1.PreviewEnvironment) bool {
 		}
 	}
 	return false
+}
+
+// previewImages returns the images of a preview, for the logs.
+func previewImages(p *vesperv1alpha1.PreviewEnvironment) []string {
+	components := p.Spec.ComponentList()
+	images := make([]string, 0, len(components))
+	for _, c := range components {
+		images = append(images, c.Image)
+	}
+	return images
 }

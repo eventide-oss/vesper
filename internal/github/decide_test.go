@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	vesperv1alpha1 "github.com/eventide-oss/vesper/api/v1alpha1"
@@ -36,7 +37,7 @@ func testSource(trigger vesperv1alpha1.Trigger) *vesperv1alpha1.PreviewSource {
 // ago, with a ttl.
 func existing(sha string, age, ttl time.Duration) *vesperv1alpha1.PreviewEnvironment {
 	p := desired(testSource(vesperv1alpha1.TriggerAll), PullRequest{Number: 42, HeadSHA: sha},
-		RenderImage("ghcr.io/acme/app:pr-{{number}}-{{sha}}", 42, sha), &metav1.Duration{Duration: ttl})
+		&metav1.Duration{Duration: ttl})
 	p.CreationTimestamp = metav1.NewTime(decideNow.Add(-age))
 	return p
 }
@@ -192,6 +193,93 @@ func TestDecidePreview(t *testing.T) {
 	source.Spec.Defaults.TTL = nil
 	if got := Decide(source, PullRequest{Number: 1, Open: true, HeadSHA: sha1}, Approval{}, true, nil, decideNow).Preview; got.Spec.TTL.Duration != vesperv1alpha1.DefaultTTL {
 		t.Errorf("ttl = %s, want %s", got.Spec.TTL.Duration, vesperv1alpha1.DefaultTTL)
+	}
+}
+
+// stackSource returns a source of three components: two built by the CI
+// for each commit, and a fixed database.
+func stackSource() *vesperv1alpha1.PreviewSource {
+	source := testSource(vesperv1alpha1.TriggerAll)
+	uid := int64(999)
+	source.Spec.Image = ""
+	source.Spec.Defaults = vesperv1alpha1.PreviewDefaults{
+		Port: 8080, Replicas: 1, TTL: &metav1.Duration{Duration: 24 * time.Hour},
+		Components: []vesperv1alpha1.ComponentTemplate{
+			{Name: "web", Image: "ghcr.io/acme/web:pr-{{number}}-{{sha}}", Port: 3000, Replicas: 1, Expose: true,
+				Env: []vesperv1alpha1.EnvVar{{Name: "API_URL", Value: "http://api:8080"}}},
+			{Name: "api", Image: "ghcr.io/acme/api:pr-{{number}}-{{sha}}", Port: 8080, Replicas: 2},
+			{Name: "postgres", Image: "postgres:17.2", Port: 5432, Replicas: 1, RunAsUser: &uid,
+				Volumes: []vesperv1alpha1.Volume{{Path: "/var/lib/postgresql/data", SizeLimit: "1Gi"}}},
+		},
+	}
+	return source
+}
+
+// TestDecideComponents renders the preview of a source of three
+// components, and moves it to a new commit.
+func TestDecideComponents(t *testing.T) {
+	source := stackSource()
+	pr := PullRequest{Number: 42, Open: true, HeadSHA: sha1}
+
+	got := Decide(source, pr, Approval{}, true, nil, decideNow)
+	if got.Action != ActionApply {
+		t.Fatalf("action = %s (%s), want Apply", got.Action, got.Reason)
+	}
+	uid := int64(999)
+	want := vesperv1alpha1.PreviewEnvironmentSpec{
+		Port: 8080, Replicas: 1, TTL: &metav1.Duration{Duration: 24 * time.Hour},
+		Components: []vesperv1alpha1.Component{
+			{Name: "web", Image: "ghcr.io/acme/web:pr-42-" + sha1, Port: 3000, Replicas: 1, Expose: true,
+				Env: []vesperv1alpha1.EnvVar{{Name: "API_URL", Value: "http://api:8080"}}},
+			{Name: "api", Image: "ghcr.io/acme/api:pr-42-" + sha1, Port: 8080, Replicas: 2},
+			{Name: "postgres", Image: "postgres:17.2", Port: 5432, Replicas: 1, RunAsUser: &uid,
+				Volumes: []vesperv1alpha1.Volume{{Path: "/var/lib/postgresql/data", SizeLimit: "1Gi"}}},
+		},
+	}
+	if !equality.Semantic.DeepEqual(got.Preview.Spec, want) {
+		t.Fatalf("spec = %+v\nwant %+v", got.Preview.Spec, want)
+	}
+	// The preview does not share the slices of its source.
+	*source.Spec.Defaults.Components[2].RunAsUser = 0
+	if *got.Preview.Spec.Components[2].RunAsUser != 999 {
+		t.Error("the preview shares runAsUser with its source")
+	}
+	source = stackSource()
+
+	current := got.Preview
+	current.CreationTimestamp = metav1.NewTime(decideNow.Add(-time.Hour))
+	next := pr
+	next.HeadSHA = sha2
+	if got := Decide(source, next, Approval{}, false, current, decideNow); got.Action != ActionKeep {
+		t.Fatalf("new commit not built: action = %s (%s), want Keep", got.Action, got.Reason)
+	}
+	moved := Decide(source, next, Approval{}, true, current, decideNow)
+	if moved.Action != ActionApply || !strings.Contains(moved.Reason, "new commit") {
+		t.Fatalf("new commit built: action = %s (%s), want Apply", moved.Action, moved.Reason)
+	}
+	for i, c := range moved.Preview.Spec.Components {
+		old := current.Spec.Components[i]
+		follows := FollowsCommits(source.Spec.Defaults.Components[i].Image)
+		switch {
+		case follows && c.Image != strings.Replace(old.Image, sha1, sha2, 1):
+			t.Errorf("component %s: image %s, want the image of %.7s", c.Name, c.Image, sha2)
+		case !follows && c.Image != old.Image:
+			t.Errorf("fixed component %s: image %s, want %s unchanged", c.Name, c.Image, old.Image)
+		}
+	}
+
+	// A new fixed image applies at once: it is not built by the CI.
+	source.Spec.Defaults.Components[2].Image = "postgres:17.3"
+	got = Decide(source, pr, Approval{}, false, current, decideNow)
+	if got.Action != ActionApply || got.Reason != "up to date" || got.Preview.Spec.Components[2].Image != "postgres:17.3" {
+		t.Errorf("new fixed image: action = %s (%s), want Apply up to date with postgres:17.3", got.Action, got.Reason)
+	}
+
+	// A single-image preview whose source moves to components waits for
+	// the images of its commit.
+	single := existing(sha1, time.Hour, 24*time.Hour)
+	if got := Decide(source, pr, Approval{}, false, single, decideNow); got.Action != ActionKeep {
+		t.Errorf("source moved to components: action = %s (%s), want Keep", got.Action, got.Reason)
 	}
 }
 

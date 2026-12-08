@@ -34,7 +34,10 @@ const (
 )
 
 // PreviewSourceSpec allows a GitHub repository to have previews of its pull
-// requests, and says how to build them (ADR-0007).
+// requests, and says how to build them (ADR-0007). It gives either image,
+// for previews of one application, or defaults.components, for several
+// services (ADR-0008).
+// +kubebuilder:validation:XValidation:rule="has(self.image) != (has(self.defaults) && has(self.defaults.components))",message="give image, for one application, or defaults.components, not both"
 type PreviewSourceSpec struct {
 	// repository is the GitHub repository, as <owner>/<name>, for example
 	// acme/app. GitHub compares it without case.
@@ -48,19 +51,21 @@ type PreviewSourceSpec struct {
 	// replaced by the number of the pull request, and {{sha}} by its head
 	// commit, for example ghcr.io/acme/app:pr-{{number}}-{{sha}}. It must
 	// contain {{sha}}, so that each commit has an image of its own, and give
-	// a valid image reference pinned with a tag other than latest.
-	// +required
+	// a valid image reference pinned with a tag other than latest. Required
+	// unless defaults.components is set.
+	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=512
 	// +kubebuilder:validation:XValidation:rule="self.contains('{{sha}}')",message="image must contain {{sha}}, so that each commit has an image of its own"
 	// +kubebuilder:validation:XValidation:rule="self.replace('{{number}}', '1').replace('{{sha}}', '0123456789abcdef0123456789abcdef01234567').matches('^([a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]+)?/)?[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$')",message="image must give a valid image reference with a tag, in lowercase, such as ghcr.io/acme/app:pr-{{number}}-{{sha}}; {{number}} and {{sha}} are the only placeholders"
 	// +kubebuilder:validation:XValidation:rule="!self.endsWith(':latest')",message="image must not use the tag latest"
-	Image string `json:"image"`
+	Image string `json:"image,omitempty"`
 
 	// buildWorkflow is the file name of the GitHub Actions workflow that
-	// builds the image, for example preview.yml: a preview switches to the
-	// image of a commit once a run of this workflow succeeds on it. Empty
-	// when the image is pushed before the pull request event.
+	// builds the images, for example preview.yml: a preview switches to the
+	// images of a commit once a run of this workflow succeeds on it, all
+	// components together. Empty when the images are pushed before the pull
+	// request event.
 	// +optional
 	// +kubebuilder:validation:MaxLength=100
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]+[.]ya?ml$`
@@ -95,7 +100,22 @@ type PreviewSourceSpec struct {
 
 // PreviewDefaults are the settings of the previews of a source, with the
 // bounds of a PreviewEnvironment.
+// +kubebuilder:validation:XValidation:rule="!has(self.components) || (!has(self.env) && (!has(self.port) || self.port == 8080) && (!has(self.replicas) || self.replicas == 1))",message="with components, set port, replicas and env in each component, not in defaults"
 type PreviewDefaults struct {
+	// components are the services of each preview, as in a
+	// PreviewEnvironment, with an image template each instead of an image.
+	// At least one template contains {{sha}}, and exactly one component is
+	// exposed. Not with image, nor with port, replicas or env in defaults.
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=10
+	// +kubebuilder:validation:XValidation:rule="self.filter(c, has(c.expose) && c.expose).size() == 1",message="exactly one component must have expose: true"
+	// +kubebuilder:validation:XValidation:rule="self.exists(c, c.image.contains('{{sha}}'))",message="at least one component image must contain {{sha}}, so that the preview follows the commits of the pull request"
+	Components []ComponentTemplate `json:"components,omitempty"`
+
+
 	// port is the port the application listens on, inside its container.
 	// +optional
 	// +kubebuilder:default=8080
@@ -125,6 +145,76 @@ type PreviewDefaults struct {
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=64
 	Env []EnvVar `json:"env,omitempty"`
+}
+
+// ComponentTemplate is a component of the previews of a source: a
+// Component whose image is a template. A template with {{sha}} follows the
+// commits of the pull request; one without it is a fixed image, such as a
+// database, pinned with a tag other than latest.
+type ComponentTemplate struct {
+	// name of the component, a DNS label such as web, api or postgres. The
+	// other components reach it at this name, inside the preview.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z]([-a-z0-9]*[a-z0-9])?$`
+	Name string `json:"name"`
+
+	// image is the image of the component, as a template: {{number}} is
+	// replaced by the number of the pull request, and {{sha}} by its head
+	// commit, for example ghcr.io/acme/api:pr-{{number}}-{{sha}}. Without
+	// {{sha}}, it is a fixed image such as postgres:17.2. It must give a
+	// valid image reference pinned with a tag other than latest.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	// +kubebuilder:validation:XValidation:rule="self.replace('{{number}}', '1').replace('{{sha}}', '0123456789abcdef0123456789abcdef01234567').matches('^([a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]+)?/)?[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$')",message="image must give a valid image reference with a tag, in lowercase, such as ghcr.io/acme/api:pr-{{number}}-{{sha}}; {{number}} and {{sha}} are the only placeholders"
+	// +kubebuilder:validation:XValidation:rule="!self.endsWith(':latest')",message="image must not use the tag latest"
+	Image string `json:"image"`
+
+	// port is the port the component listens on. Defaults to 8080.
+	// +optional
+	// +kubebuilder:default=8080
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=65535
+	Port int32 `json:"port,omitempty"`
+
+	// replicas is the number of pods of the component. Defaults to 1, at
+	// most 5.
+	// +optional
+	// +kubebuilder:default=1
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=5
+	Replicas int32 `json:"replicas,omitempty"`
+
+	// env sets environment variables in the container of the component.
+	// Their values are readable by anyone who can read this source: no
+	// secrets.
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MaxItems=64
+	Env []EnvVar `json:"env,omitempty"`
+
+	// expose gives this component the URL of the preview. Exactly one
+	// component is exposed.
+	// +optional
+	Expose bool `json:"expose,omitempty"`
+
+	// runAsUser is the user ID the container of the component runs as, as
+	// in a PreviewEnvironment.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=2147483647
+	RunAsUser *int64 `json:"runAsUser,omitempty"`
+
+	// volumes are empty directories the component can write to, as in a
+	// PreviewEnvironment.
+	// +optional
+	// +listType=map
+	// +listMapKey=path
+	// +kubebuilder:validation:MaxItems=5
+	Volumes []Volume `json:"volumes,omitempty"`
 }
 
 // +kubebuilder:object:root=true

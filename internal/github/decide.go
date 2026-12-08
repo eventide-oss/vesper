@@ -97,7 +97,7 @@ func PreviewName(source string, number int) string {
 	return source + "-pr-" + strconv.Itoa(number)
 }
 
-// RenderImage returns the image of the template of a source for a pull
+// RenderImage returns the image of a template of a source for a pull
 // request and its head commit.
 func RenderImage(template string, number int, sha string) string {
 	return strings.NewReplacer("{{number}}", strconv.Itoa(number), "{{sha}}", sha).Replace(template)
@@ -127,10 +127,10 @@ func Decide(source *vesperv1alpha1.PreviewSource, pr PullRequest, approval Appro
 		}
 	}
 
-	image := RenderImage(source.Spec.Image, pr.Number, pr.HeadSHA)
-	if current != nil && current.Spec.Image == image {
-		// Up to date: the ttl runs from the commit it runs.
-		return Decision{Action: ActionApply, Preview: desired(source, pr, image, current.Spec.TTL), Reason: "up to date"}
+	if runsCommit(source, current, pr) {
+		// Up to date: the ttl runs from the commit it runs. A change of the
+		// source, such as a fixed image, applies at once.
+		return Decision{Action: ActionApply, Preview: desired(source, pr, current.Spec.TTL), Reason: "up to date"}
 	}
 	if !imageReady {
 		return Decision{Action: ActionKeep, Reason: fmt.Sprintf("waiting for %s to build commit %.7s",
@@ -139,7 +139,7 @@ func Decide(source *vesperv1alpha1.PreviewSource, pr PullRequest, approval Appro
 
 	ttl := sourceTTL(source)
 	if current == nil {
-		return Decision{Action: ActionApply, Preview: desired(source, pr, image, ttl), Reason: "new preview"}
+		return Decision{Action: ActionApply, Preview: desired(source, pr, ttl), Reason: "new preview"}
 	}
 	// A new commit: the preview expires one ttl after it. Its ttl counts
 	// from its creation (ADR-0004), so it grows by the age of the preview.
@@ -149,12 +149,12 @@ func Decide(source *vesperv1alpha1.PreviewSource, pr PullRequest, approval Appro
 	}
 	// Compared this way, a huge age cannot overflow the sum.
 	if age > vesperv1alpha1.MaxTTL-ttl.Duration {
-		return Decision{Action: ActionReplace, Preview: desired(source, pr, image, ttl),
+		return Decision{Action: ActionReplace, Preview: desired(source, pr, ttl),
 			Reason: fmt.Sprintf("new commit %.7s; the preview is %s old, past the bound of %s: replaced",
 				pr.HeadSHA, age, vesperv1alpha1.MaxTTL)}
 	}
 	extended := &metav1.Duration{Duration: age + ttl.Duration}
-	return Decision{Action: ActionApply, Preview: desired(source, pr, image, extended),
+	return Decision{Action: ActionApply, Preview: desired(source, pr, extended),
 		Reason: fmt.Sprintf("new commit %.7s", pr.HeadSHA)}
 }
 
@@ -186,10 +186,69 @@ func sourceTTL(source *vesperv1alpha1.PreviewSource) *metav1.Duration {
 	return &metav1.Duration{Duration: vesperv1alpha1.DefaultTTL}
 }
 
-// desired returns the preview of pr, as its source defines it.
-func desired(source *vesperv1alpha1.PreviewSource, pr PullRequest, image string,
+// FollowsCommits reports whether an image template changes with each commit
+// of a pull request: it contains {{sha}}. The others are fixed images.
+func FollowsCommits(template string) bool {
+	return strings.Contains(template, "{{sha}}")
+}
+
+// runsCommit reports whether current, if any, runs the head commit of pr:
+// every image of the source that follows the commits is the image of that
+// commit. Fixed images do not tell which commit runs.
+func runsCommit(source *vesperv1alpha1.PreviewSource, current *vesperv1alpha1.PreviewEnvironment, pr PullRequest) bool {
+	if current == nil {
+		return false
+	}
+	templates := source.Spec.Defaults.Components
+	if len(templates) == 0 {
+		return len(current.Spec.Components) == 0 &&
+			current.Spec.Image == RenderImage(source.Spec.Image, pr.Number, pr.HeadSHA)
+	}
+	running := map[string]string{}
+	for _, c := range current.Spec.Components {
+		running[c.Name] = c.Image
+	}
+	for _, t := range templates {
+		if FollowsCommits(t.Image) && running[t.Name] != RenderImage(t.Image, pr.Number, pr.HeadSHA) {
+			return false
+		}
+	}
+	return true
+}
+
+// renderComponents returns the components of the preview of pull request
+// number at commit sha, from the templates of its source.
+func renderComponents(templates []vesperv1alpha1.ComponentTemplate, number int,
+	sha string) []vesperv1alpha1.Component {
+	if len(templates) == 0 {
+		return nil
+	}
+	components := make([]vesperv1alpha1.Component, 0, len(templates))
+	for _, t := range templates {
+		t := t.DeepCopy()
+		components = append(components, vesperv1alpha1.Component{
+			Name:      t.Name,
+			Image:     RenderImage(t.Image, number, sha),
+			Port:      t.Port,
+			Replicas:  t.Replicas,
+			Env:       t.Env,
+			Expose:    t.Expose,
+			RunAsUser: t.RunAsUser,
+			Volumes:   t.Volumes,
+		})
+	}
+	return components
+}
+
+// desired returns the preview of pr at its head commit, as its source
+// defines it: one image, or a component per template.
+func desired(source *vesperv1alpha1.PreviewSource, pr PullRequest,
 	ttl *metav1.Duration) *vesperv1alpha1.PreviewEnvironment {
 	d := source.Spec.Defaults
+	image := ""
+	if source.Spec.Image != "" {
+		image = RenderImage(source.Spec.Image, pr.Number, pr.HeadSHA)
+	}
 	return &vesperv1alpha1.PreviewEnvironment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      PreviewName(source.Name, pr.Number),
@@ -204,11 +263,12 @@ func desired(source *vesperv1alpha1.PreviewSource, pr PullRequest, image string,
 			},
 		},
 		Spec: vesperv1alpha1.PreviewEnvironmentSpec{
-			Image:    image,
-			Port:     d.Port,
-			Replicas: d.Replicas,
-			TTL:      ttl.DeepCopy(),
-			Env:      append([]vesperv1alpha1.EnvVar(nil), d.Env...),
+			Image:      image,
+			Components: renderComponents(d.Components, pr.Number, pr.HeadSHA),
+			Port:       d.Port,
+			Replicas:   d.Replicas,
+			TTL:        ttl.DeepCopy(),
+			Env:        append([]vesperv1alpha1.EnvVar(nil), d.Env...),
 		},
 	}
 }
