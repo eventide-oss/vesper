@@ -132,7 +132,7 @@ func mutateDeployment(d *appsv1.Deployment, preview *vesperv1alpha1.PreviewEnvir
 	container.Ports = []corev1.ContainerPort{{Name: portName, ContainerPort: componentPort(c), Protocol: corev1.ProtocolTCP}}
 	container.Env = nil
 	for _, e := range c.Env {
-		container.Env = append(container.Env, corev1.EnvVar{Name: e.Name, Value: e.Value})
+		container.Env = append(container.Env, envVar(e))
 	}
 	container.SecurityContext = &corev1.SecurityContext{
 		AllowPrivilegeEscalation: ptr.To(false),

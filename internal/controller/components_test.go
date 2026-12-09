@@ -157,6 +157,38 @@ func TestEnvtestComponentsValidation(t *testing.T) {
 		{"size limit in decimal units", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
 			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/data", SizeLimit: "1G"}}
 		}, "spec.components[2].volumes[0].sizeLimit"},
+		{"duplicate generated secrets", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"password", "password"}
+		}, "spec.generatedSecrets[1]"},
+		{"generated secret not a key", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"db/password"}
+		}, "spec.generatedSecrets[0]"},
+		{"generated secret named ..", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{".."}
+		}, "cannot be named . or .."},
+		{"too many generated secrets", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			for i := range vesperv1alpha1.MaxGeneratedSecrets + 1 {
+				s.GeneratedSecrets = append(s.GeneratedSecrets, fmt.Sprintf("key-%d", i))
+			}
+		}, "spec.generatedSecrets"},
+		{"unknown generated secret", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"password"}
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "pasword"}}}
+		}, "must name an entry of spec.generatedSecrets"},
+		{"generated secret without generatedSecrets", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "password"}}}
+		}, "must name an entry of spec.generatedSecrets"},
+		{"value and valueFrom", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"password"}
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD", Value: "secret",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "password"}}}
+		}, "set value or valueFrom, not both"},
+		{"empty generatedSecret", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{}}}
+		}, "spec.components[2].env[0].valueFrom.generatedSecret"},
 		{"too many volumes", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
 			for i := range vesperv1alpha1.MaxVolumes + 1 {
 				s.Components[2].Volumes = append(s.Components[2].Volumes,
