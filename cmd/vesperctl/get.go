@@ -113,15 +113,50 @@ func printPreviewDetails(w io.Writer, s previewSummary, now time.Time) error {
 	field("URL", orNone(s.URL))
 	field("Expires", expiresAt(s.ExpiresAt, now))
 	line("Spec:\n")
-	field("  Image", orNone(s.Spec.Image))
-	field("  Port", intOrNone(s.Spec.Port))
-	field("  Replicas", intOrNone(s.Spec.Replicas))
+	if len(s.Components) == 0 {
+		field("  Image", orNone(s.Spec.Image))
+		field("  Port", intOrNone(s.Spec.Port))
+		field("  Replicas", intOrNone(s.Spec.Replicas))
+	}
 	field("  TTL", orNone(s.Spec.TTL))
-	field("  Env", envSummary(s.Spec.EnvCount))
+	if len(s.Components) == 0 {
+		field("  Env", envSummary(s.Spec.EnvCount))
+	}
 	if err != nil {
 		return err
 	}
+	if err := printComponents(w, s.Components); err != nil {
+		return err
+	}
 	return printConditions(w, s.Conditions, now)
+}
+
+// printComponents writes the components of a preview of several of them, as
+// a table in spec order. It writes nothing for a preview of one image.
+func printComponents(w io.Writer, components []componentSummary) error {
+	if len(components) == 0 {
+		return nil
+	}
+	_, _ = fmt.Fprintln(w, "Components:")
+	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "  NAME\tIMAGE\tPORT\tEXPOSED\tREADY\tREASON\tMESSAGE")
+	for _, c := range components {
+		exposed := "no"
+		if c.Expose {
+			exposed = "yes"
+		}
+		ready := "<unknown>"
+		if c.Ready != nil {
+			ready = "no"
+			if *c.Ready {
+				ready = "yes"
+			}
+		}
+		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+			orNone(c.Name), orNone(c.Image), intOrNone(c.Port), exposed, ready,
+			orNone(c.Reason), orNone(c.Message))
+	}
+	return tw.Flush()
 }
 
 func intOrNone(n *int64) string {

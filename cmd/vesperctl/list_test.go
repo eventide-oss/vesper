@@ -115,8 +115,8 @@ func TestList(t *testing.T) {
 			args: []string{"list", "-n", "team-b"},
 			objs: previews,
 			wantStdout: []string{
-				"NAMESPACE   NAME   PHASE   AGE",
-				"team-b      pr-7   Ready   3h",
+				"NAMESPACE   NAME   PHASE   READY   AGE",
+				"team-b      pr-7   Ready   1/1     3h",
 			},
 		},
 		{
@@ -124,9 +124,9 @@ func TestList(t *testing.T) {
 			args: []string{"list", "--namespace", "team-a"},
 			objs: previews,
 			wantStdout: []string{
-				"NAMESPACE   NAME    PHASE    AGE",
-				"team-a      pr-12   <none>   5m",
-				"team-a      pr-42   Ready    90m",
+				"NAMESPACE   NAME    PHASE    READY   AGE",
+				"team-a      pr-12   <none>   0/1     5m",
+				"team-a      pr-42   Ready    1/1     90m",
 			},
 		},
 		{
@@ -134,10 +134,10 @@ func TestList(t *testing.T) {
 			args: []string{"list", "--all-namespaces", "-n", "ignored"},
 			objs: previews,
 			wantStdout: []string{
-				"NAMESPACE   NAME    PHASE    AGE",
-				"team-a      pr-12   <none>   5m",
-				"team-a      pr-42   Ready    90m",
-				"team-b      pr-7    Ready    3h",
+				"NAMESPACE   NAME    PHASE    READY   AGE",
+				"team-a      pr-12   <none>   0/1     5m",
+				"team-a      pr-42   Ready    1/1     90m",
+				"team-b      pr-7    Ready    1/1     3h",
 			},
 		},
 	}

@@ -129,7 +129,7 @@ func TestOutputFormats(t *testing.T) {
 			name:       "list table",
 			args:       []string{"list", "-A", "-o", "table"},
 			objs:       []runtime.Object{readyPreview(fixedNow)},
-			wantStdout: "NAMESPACE   NAME    PHASE   AGE\nteam-a      pr-42   Ready   ",
+			wantStdout: "NAMESPACE   NAME    PHASE   READY   AGE\nteam-a      pr-42   Ready   1/1     ",
 		},
 		{
 			name: "list json, sorted by namespace then name",

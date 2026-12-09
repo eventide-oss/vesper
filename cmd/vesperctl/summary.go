@@ -31,6 +31,11 @@ import (
 //     are never printed, as they may hold secrets.
 //   - conditions: the status conditions in the order the controller set them;
 //     omitted when there are none.
+//   - components: for a preview of several components, one entry per
+//     component in spec order: name, image, port, replicas, expose and
+//     envCount from the spec, and ready, reason and message from the status
+//     (ready omitted until the operator reports it). Omitted for a preview of
+//     one image, whose spec is in spec.
 //
 // Fields may be added in later versions; existing fields keep their meaning.
 type previewSummary struct {
@@ -44,6 +49,25 @@ type previewSummary struct {
 	ExpiresAt    *time.Time         `json:"expiresAt,omitempty"`
 	Spec         previewSpecSummary `json:"spec"`
 	Conditions   []conditionSummary `json:"conditions,omitempty"`
+	Components   []componentSummary `json:"components,omitempty"`
+
+	// readyComponents and totalComponents count the components of the
+	// preview, one for a preview of one image; the READY column of list.
+	readyComponents, totalComponents int
+}
+
+// componentSummary is one component of a preview of several components.
+type componentSummary struct {
+	Name     string `json:"name"`
+	Image    string `json:"image,omitempty"`
+	Port     *int64 `json:"port,omitempty"`
+	Replicas *int64 `json:"replicas,omitempty"`
+	Expose   bool   `json:"expose,omitempty"`
+	EnvCount int    `json:"envCount"`
+	// Ready is nil until the operator reports the state of the component.
+	Ready   *bool  `json:"ready,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 type previewSpecSummary struct {
@@ -121,7 +145,85 @@ func newPreviewSummary(item unstructured.Unstructured) previewSummary {
 			LastTransitionTime: timeField(m, "lastTransitionTime"),
 		})
 	}
+	s.Components = componentSummaries(item.Object)
+	s.readyComponents, s.totalComponents = countReady(item.Object, s.Components, s.Phase)
 	return s
+}
+
+// componentSummaries joins the components of the spec with their state in
+// the status, by name. It returns nil for a preview of one image.
+func componentSummaries(obj map[string]any) []componentSummary {
+	components, _, _ := unstructured.NestedSlice(obj, "spec", "components")
+	if len(components) == 0 {
+		return nil
+	}
+	states := componentStates(obj)
+	summaries := make([]componentSummary, 0, len(components))
+	for _, c := range components {
+		m, ok := c.(map[string]any)
+		if !ok {
+			continue
+		}
+		cs := componentSummary{
+			Name:     stringField(m, "name"),
+			Image:    stringField(m, "image"),
+			Port:     intField(m, "port"),
+			Replicas: intField(m, "replicas"),
+		}
+		cs.Expose, _, _ = unstructured.NestedBool(m, "expose")
+		if env, _, _ := unstructured.NestedSlice(m, "env"); env != nil {
+			cs.EnvCount = len(env)
+		}
+		if state, ok := states[cs.Name]; ok {
+			cs.Ready, cs.Reason, cs.Message = &state.ready, state.reason, state.message
+		}
+		summaries = append(summaries, cs)
+	}
+	return summaries
+}
+
+type componentState struct {
+	ready           bool
+	reason, message string
+}
+
+// componentStates reads status.components, by name.
+func componentStates(obj map[string]any) map[string]componentState {
+	list, _, _ := unstructured.NestedSlice(obj, "status", "components")
+	states := make(map[string]componentState, len(list))
+	for _, c := range list {
+		m, ok := c.(map[string]any)
+		if !ok {
+			continue
+		}
+		ready, _, _ := unstructured.NestedBool(m, "ready")
+		states[stringField(m, "name")] = componentState{ready, stringField(m, "reason"), stringField(m, "message")}
+	}
+	return states
+}
+
+// countReady counts the ready components and all of them. A preview of one
+// image counts as one component, ready from its status, or from its phase
+// when an older operator does not report its components.
+func countReady(obj map[string]any, components []componentSummary, phase string) (ready, total int) {
+	if len(components) == 0 {
+		for _, state := range componentStates(obj) {
+			if state.ready {
+				return 1, 1
+			}
+			return 0, 1
+		}
+		if phase == "Ready" {
+			return 1, 1
+		}
+		return 0, 1
+	}
+	for _, c := range components {
+		if c.Ready != nil && *c.Ready {
+			ready++
+		}
+	}
+	return ready, len(components)
 }
 
 func stringField(obj map[string]any, fields ...string) string {
