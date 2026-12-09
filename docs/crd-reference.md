@@ -57,6 +57,32 @@ _Appears in:_
 | `message` _string_ | message explains reason. Empty when the component is ready. |  | MaxLength: 32768 <br />Optional: \{\} <br /> |
 
 
+#### ComponentTemplate
+
+
+
+ComponentTemplate is a component of the previews of a source: a
+Component whose image is a template. A template with {{sha}} follows the
+commits of the pull request; one without it is a fixed image, such as a
+database, pinned with a tag other than latest.
+
+
+
+_Appears in:_
+- [PreviewDefaults](#previewdefaults)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | name of the component, a DNS label such as web, api or postgres. The<br />other components reach it at this name, inside the preview. |  | MaxLength: 63 <br />MinLength: 1 <br />Pattern: `^[a-z]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+| `image` _string_ | image is the image of the component, as a template: \{\{number\}\} is<br />replaced by the number of the pull request, and \{\{sha\}\} by its head<br />commit, for example ghcr.io/acme/api:pr-\{\{number\}\}-\{\{sha\}\}. Without<br />\{\{sha\}\}, it is a fixed image such as postgres:17.2. It must give a<br />valid image reference pinned with a tag other than latest. |  | MaxLength: 512 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `port` _integer_ | port is the port the component listens on. Defaults to 8080. | 8080 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
+| `replicas` _integer_ | replicas is the number of pods of the component. Defaults to 1, at<br />most 5. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
+| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container of the component.<br />Their values are readable by anyone who can read this source: no<br />secrets. valueFrom is not supported here. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
+| `expose` _boolean_ | expose gives this component the URL of the preview. Exactly one<br />component is exposed. |  | Optional: \{\} <br /> |
+| `runAsUser` _integer_ | runAsUser is the user ID the container of the component runs as, as<br />in a PreviewEnvironment. |  | Maximum: 2.147483647e+09 <br />Minimum: 1 <br />Optional: \{\} <br /> |
+| `volumes` _[Volume](#volume) array_ | volumes are empty directories the component can write to, as in a<br />PreviewEnvironment. |  | MaxItems: 5 <br />Optional: \{\} <br /> |
+
+
 #### EnvVar
 
 
@@ -67,6 +93,7 @@ EnvVar is an environment variable set in the preview's container.
 
 _Appears in:_
 - [Component](#component)
+- [ComponentTemplate](#componenttemplate)
 - [PreviewDefaults](#previewdefaults)
 - [PreviewEnvironmentSpec](#previewenvironmentspec)
 
@@ -146,6 +173,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
+| `components` _[ComponentTemplate](#componenttemplate) array_ | components are the services of each preview, as in a<br />PreviewEnvironment, with an image template each instead of an image.<br />At least one template contains \{\{sha\}\}, and exactly one component is<br />exposed. Not with image, nor with port, replicas or env in defaults. |  | MaxItems: 10 <br />MinItems: 1 <br />Optional: \{\} <br /> |
 | `port` _integer_ | port is the port the application listens on, inside its container. | 8080 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `replicas` _integer_ | replicas is the number of pods of each preview. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `ttl` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta)_ | ttl is how long a preview lives after the last commit of its pull<br />request, from 1m to 168h. | 24h | Type: string <br />Optional: \{\} <br /> |
@@ -245,7 +273,9 @@ it, not the teams, since it lets a repository run code on the cluster.
 
 
 PreviewSourceSpec allows a GitHub repository to have previews of its pull
-requests, and says how to build them (ADR-0007).
+requests, and says how to build them (ADR-0007). It gives either image,
+for previews of one application, or defaults.components, for several
+services (ADR-0008).
 
 
 
@@ -255,8 +285,8 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `repository` _string_ | repository is the GitHub repository, as <owner>/<name>, for example<br />acme/app. GitHub compares it without case. |  | MaxLength: 140 <br />Pattern: `^[A-Za-z0-9]([A-Za-z0-9-]\{0,37\}[A-Za-z0-9])?/[A-Za-z0-9._-]\{1,100\}$` <br />Required: \{\} <br /> |
-| `image` _string_ | image is the image of a pull request, as a template: \{\{number\}\} is<br />replaced by the number of the pull request, and \{\{sha\}\} by its head<br />commit, for example ghcr.io/acme/app:pr-\{\{number\}\}-\{\{sha\}\}. It must<br />contain \{\{sha\}\}, so that each commit has an image of its own, and give<br />a valid image reference pinned with a tag other than latest. |  | MaxLength: 512 <br />MinLength: 1 <br />Required: \{\} <br /> |
-| `buildWorkflow` _string_ | buildWorkflow is the file name of the GitHub Actions workflow that<br />builds the image, for example preview.yml: a preview switches to the<br />image of a commit once a run of this workflow succeeds on it. Empty<br />when the image is pushed before the pull request event. |  | MaxLength: 100 <br />Pattern: `^[A-Za-z0-9._-]+[.]ya?ml$` <br />Optional: \{\} <br /> |
+| `image` _string_ | image is the image of a pull request, as a template: \{\{number\}\} is<br />replaced by the number of the pull request, and \{\{sha\}\} by its head<br />commit, for example ghcr.io/acme/app:pr-\{\{number\}\}-\{\{sha\}\}. It must<br />contain \{\{sha\}\}, so that each commit has an image of its own, and give<br />a valid image reference pinned with a tag other than latest. Required<br />unless defaults.components is set. |  | MaxLength: 512 <br />MinLength: 1 <br />Optional: \{\} <br /> |
+| `buildWorkflow` _string_ | buildWorkflow is the file name of the GitHub Actions workflow that<br />builds the images, for example preview.yml: a preview switches to the<br />images of a commit once a run of this workflow succeeds on it, all<br />components together. Empty when the images are pushed before the pull<br />request event. |  | MaxLength: 100 <br />Pattern: `^[A-Za-z0-9._-]+[.]ya?ml$` <br />Optional: \{\} <br /> |
 | `namespace` _string_ | namespace is where the PreviewEnvironment objects of this source are<br />created. Each of them still runs in a namespace of its own. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `trigger` _[Trigger](#trigger)_ | trigger chooses which pull requests get a preview: All, every pull<br />request, and the label no-preview stops one; Label, only the pull<br />requests with the label preview. | All | Enum: [All Label] <br />Optional: \{\} <br /> |
 | `forkPullRequests` _[ForkPolicy](#forkpolicy)_ | forkPullRequests chooses whether pull requests from forks get a<br />preview: Deny, never; RequireLabel, once someone with write access to<br />the repository adds the label preview. Their code is not reviewed. | Deny | Enum: [Deny RequireLabel] <br />Optional: \{\} <br /> |
@@ -291,6 +321,7 @@ Volume is an empty directory mounted in the container of a component.
 
 _Appears in:_
 - [Component](#component)
+- [ComponentTemplate](#componenttemplate)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |

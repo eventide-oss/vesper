@@ -180,7 +180,7 @@ func TestReportExpired(t *testing.T) {
 
 // TestPullRequestOf maps a preview to its pull request.
 func TestPullRequestOf(t *testing.T) {
-	p := desired(testSource(vesperv1alpha1.TriggerAll), PullRequest{Number: 42, HeadSHA: sha1}, "img:1",
+	p := desired(testSource(vesperv1alpha1.TriggerAll), PullRequest{Number: 42, HeadSHA: sha1},
 		&metav1.Duration{Duration: time.Hour})
 	if got := pullRequestOf(context.Background(), p); !slices.Equal(got, []PullRequestKey{{"acme/app", 42}}) {
 		t.Errorf("pullRequestOf = %v", got)

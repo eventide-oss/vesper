@@ -66,9 +66,10 @@ spec:
               buildWorkflow:
                 description: |-
                   buildWorkflow is the file name of the GitHub Actions workflow that
-                  builds the image, for example preview.yml: a preview switches to the
-                  image of a commit once a run of this workflow succeeds on it. Empty
-                  when the image is pushed before the pull request event.
+                  builds the images, for example preview.yml: a preview switches to the
+                  images of a commit once a run of this workflow succeeds on it, all
+                  components together. Empty when the images are pushed before the pull
+                  request event.
                 maxLength: 100
                 pattern: ^[A-Za-z0-9._-]+[.]ya?ml$
                 type: string
@@ -76,6 +77,176 @@ spec:
                 default: {}
                 description: defaults are the settings of the previews of this source.
                 properties:
+                  components:
+                    description: |-
+                      components are the services of each preview, as in a
+                      PreviewEnvironment, with an image template each instead of an image.
+                      At least one template contains {{sha}}, and exactly one component is
+                      exposed. Not with image, nor with port, replicas or env in defaults.
+                    items:
+                      description: |-
+                        ComponentTemplate is a component of the previews of a source: a
+                        Component whose image is a template. A template with {{sha}} follows the
+                        commits of the pull request; one without it is a fixed image, such as a
+                        database, pinned with a tag other than latest.
+                      properties:
+                        env:
+                          description: |-
+                            env sets environment variables in the container of the component.
+                            Their values are readable by anyone who can read this source: no
+                            secrets. valueFrom is not supported here.
+                          items:
+                            description: EnvVar is an environment variable set in
+                              the preview's container.
+                            properties:
+                              name:
+                                description: name of the variable, for example LOG_LEVEL.
+                                maxLength: 256
+                                minLength: 1
+                                pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                type: string
+                              value:
+                                description: value of the variable. Empty by default.
+                                maxLength: 4096
+                                type: string
+                              valueFrom:
+                                description: |-
+                                  valueFrom takes the value from a secret the operator generates for the
+                                  preview, instead of value.
+                                properties:
+                                  generatedSecret:
+                                    description: |-
+                                      generatedSecret is the name of an entry of spec.generatedSecrets: the
+                                      variable holds its value.
+                                    maxLength: 253
+                                    minLength: 1
+                                    pattern: ^[-._a-zA-Z0-9]+$
+                                    type: string
+                                required:
+                                - generatedSecret
+                                type: object
+                            required:
+                            - name
+                            type: object
+                            x-kubernetes-validations:
+                            - message: set value or valueFrom, not both
+                              rule: '!(has(self.value) && has(self.valueFrom))'
+                          maxItems: 64
+                          type: array
+                          x-kubernetes-list-map-keys:
+                          - name
+                          x-kubernetes-list-type: map
+                          x-kubernetes-validations:
+                          - message: valueFrom is not supported in the env of a source
+                            rule: self.all(e, !has(e.valueFrom))
+                        expose:
+                          description: |-
+                            expose gives this component the URL of the preview. Exactly one
+                            component is exposed.
+                          type: boolean
+                        image:
+                          description: |-
+                            image is the image of the component, as a template: {{number}} is
+                            replaced by the number of the pull request, and {{sha}} by its head
+                            commit, for example ghcr.io/acme/api:pr-{{number}}-{{sha}}. Without
+                            {{sha}}, it is a fixed image such as postgres:17.2. It must give a
+                            valid image reference pinned with a tag other than latest.
+                          maxLength: 512
+                          minLength: 1
+                          type: string
+                          x-kubernetes-validations:
+                          - message: image must give a valid image reference with
+                              a tag, in lowercase, such as ghcr.io/acme/api:pr-{{number}}-{{sha}};
+                              {{number}} and {{sha}} are the only placeholders
+                            rule: self.replace('{{number}}', '1').replace('{{sha}}',
+                              '0123456789abcdef0123456789abcdef01234567').matches('^([a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]+)?/)?[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$')
+                          - message: image must not use the tag latest
+                            rule: '!self.endsWith('':latest'')'
+                        name:
+                          description: |-
+                            name of the component, a DNS label such as web, api or postgres. The
+                            other components reach it at this name, inside the preview.
+                          maxLength: 63
+                          minLength: 1
+                          pattern: ^[a-z]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        port:
+                          default: 8080
+                          description: port is the port the component listens on.
+                            Defaults to 8080.
+                          format: int32
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
+                        replicas:
+                          default: 1
+                          description: |-
+                            replicas is the number of pods of the component. Defaults to 1, at
+                            most 5.
+                          format: int32
+                          maximum: 5
+                          minimum: 1
+                          type: integer
+                        runAsUser:
+                          description: |-
+                            runAsUser is the user ID the container of the component runs as, as
+                            in a PreviewEnvironment.
+                          format: int64
+                          maximum: 2147483647
+                          minimum: 1
+                          type: integer
+                        volumes:
+                          description: |-
+                            volumes are empty directories the component can write to, as in a
+                            PreviewEnvironment.
+                          items:
+                            description: Volume is an empty directory mounted in the
+                              container of a component.
+                            properties:
+                              path:
+                                description: |-
+                                  path is where the directory is mounted in the container, an absolute
+                                  path such as /var/lib/postgresql/data.
+                                maxLength: 256
+                                minLength: 2
+                                pattern: ^(/[A-Za-z0-9._-]+)+$
+                                type: string
+                                x-kubernetes-validations:
+                                - message: path must not contain . or .. elements
+                                  rule: '!self.split(''/'').exists(p, p == ''.'' ||
+                                    p == ''..'')'
+                              sizeLimit:
+                                description: |-
+                                  sizeLimit is the most data the directory may hold, in Mi or Gi, such
+                                  as 512Mi or 1Gi. Past it, the pod is evicted.
+                                maxLength: 8
+                                pattern: ^[1-9][0-9]{0,5}(Mi|Gi)$
+                                type: string
+                            required:
+                            - path
+                            - sizeLimit
+                            type: object
+                          maxItems: 5
+                          type: array
+                          x-kubernetes-list-map-keys:
+                          - path
+                          x-kubernetes-list-type: map
+                      required:
+                      - image
+                      - name
+                      type: object
+                    maxItems: 10
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                    x-kubernetes-validations:
+                    - message: 'exactly one component must have expose: true'
+                      rule: self.filter(c, has(c.expose) && c.expose).size() == 1
+                    - message: at least one component image must contain {{sha}},
+                        so that the preview follows the commits of the pull request
+                      rule: self.exists(c, c.image.contains('{{sha}}'))
                   env:
                     description: |-
                       env are environment variables given to each preview. Their values are
@@ -152,6 +323,12 @@ spec:
                       rule: self.matches('^([0-9]+([.][0-9]+)?(h|m|s))+$') && duration(self)
                         >= duration('1m') && duration(self) <= duration('168h')
                 type: object
+                x-kubernetes-validations:
+                - message: with components, set port, replicas and env in each component,
+                    not in defaults
+                  rule: '!has(self.components) || (!has(self.env) && (!has(self.port)
+                    || self.port == 8080) && (!has(self.replicas) || self.replicas
+                    == 1))'
               forkPullRequests:
                 default: Deny
                 description: |-
@@ -168,7 +345,8 @@ spec:
                   replaced by the number of the pull request, and {{sha}} by its head
                   commit, for example ghcr.io/acme/app:pr-{{number}}-{{sha}}. It must
                   contain {{sha}}, so that each commit has an image of its own, and give
-                  a valid image reference pinned with a tag other than latest.
+                  a valid image reference pinned with a tag other than latest. Required
+                  unless defaults.components is set.
                 maxLength: 512
                 minLength: 1
                 type: string
@@ -211,10 +389,13 @@ spec:
                 - Label
                 type: string
             required:
-            - image
             - namespace
             - repository
             type: object
+            x-kubernetes-validations:
+            - message: give image, for one application, or defaults.components, not
+                both
+              rule: has(self.image) != (has(self.defaults) && has(self.defaults.components))
         required:
         - spec
         type: object

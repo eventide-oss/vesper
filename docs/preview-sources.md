@@ -57,12 +57,13 @@ kubectl get previewsources
 | --- | --- | --- |
 | `metadata.name` | yes | at most 40 lowercase letters, digits and hyphens: the previews of the source are named `<name>-pr-<number>` |
 | `repository` | yes | the repository, `<owner>/<name>`; GitHub compares it without case |
-| `image` | yes | the image of a pull request, as a template: `{{number}}` is the number of the pull request, `{{sha}}` its head commit |
-| `buildWorkflow` | no | the file name of the GitHub Actions workflow that builds the image, such as `preview.yml` |
+| `image` | one of the two | the image of a pull request, as a template: `{{number}}` is the number of the pull request, `{{sha}}` its head commit |
+| `defaults.components` | one of the two | the services of each preview, each with its own image template, see [Several services](#several-services) |
+| `buildWorkflow` | no | the file name of the GitHub Actions workflow that builds the images, such as `preview.yml` |
 | `namespace` | yes | where the `PreviewEnvironment` objects of the source are created; each preview still runs in a namespace of its own |
 | `trigger` | no | `All` (default) or `Label`, see below |
 | `forkPullRequests` | no | `Deny` (default) or `RequireLabel`, see below |
-| `defaults` | no | the port, replicas, TTL and environment of the previews, with the bounds of a `PreviewEnvironment` |
+| `defaults` | no | the port, replicas, TTL and environment of the previews, or their components, with the bounds of a `PreviewEnvironment` |
 
 Every field is described in the [CRD reference](crd-reference.md).
 
@@ -82,6 +83,59 @@ With `buildWorkflow`, a preview switches to the image of a commit once a run
 of that workflow succeeds on the commit, so that it never runs an image that
 is not built yet. Without it, Vesper uses the image as soon as the pull
 request event arrives: use it only when the image is pushed before.
+
+### Several services
+
+A preview can run a stack instead of one image: a frontend, an API, a
+database ([ADR-0008](adr/0008-multi-service-previews.md)). Give
+`defaults.components` instead of `image`, with the fields of the components
+of a [`PreviewEnvironment`](crd-reference.md), where `image` is a template:
+
+```yaml
+apiVersion: vesper.eventide.dev/v1alpha1
+kind: PreviewSource
+metadata:
+  name: acme-shop
+spec:
+  repository: acme/shop
+  buildWorkflow: preview.yml
+  namespace: previews-acme
+  defaults:
+    ttl: 24h
+    components:
+      - name: web
+        image: ghcr.io/acme/shop-web:pr-{{number}}-{{sha}}
+        port: 3000
+        expose: true
+        env:
+          - name: API_URL
+            value: http://api:8080
+      - name: api
+        image: ghcr.io/acme/shop-api:pr-{{number}}-{{sha}}
+        port: 8080
+      - name: postgres
+        image: postgres:17.2
+        port: 5432
+        runAsUser: 999
+        volumes:
+          - path: /var/lib/postgresql/data
+            sizeLimit: 1Gi
+```
+
+- A template with `{{sha}}` follows the commits of the pull request: the CI
+  builds it for each commit. Here, `web` and `api`.
+- A template without it is a fixed image, such as a database, pinned with a
+  tag other than `latest`. Here, `postgres`. A change of a fixed image in the
+  source applies to the previews at once, with no build.
+- At least one template contains `{{sha}}`, and exactly one component has
+  `expose: true`: it gets the URL of the preview.
+- Set `port`, `replicas` and `env` in each component, not in `defaults`.
+- A source gives `image` or `defaults.components`, not both.
+
+`buildWorkflow` builds **every** image of a commit before it succeeds: once a
+run succeeds on a commit, every component with `{{sha}}` moves to that commit
+together, so that the web never runs against the API of another commit. The
+[example workflow](../examples/github-actions/preview.yml) builds two images.
 
 ### Which pull requests get a preview
 
