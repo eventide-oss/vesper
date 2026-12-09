@@ -3,13 +3,14 @@
 // Translates docs/ into the content of the site, so that docs/ stays the only
 // source and still reads on GitHub. For each Markdown file of docs/:
 //
-//   - its first heading becomes the title of the page (Starlight needs a
-//     frontmatter title, docs/ has none);
+//   - its first heading becomes the title of the page (the content collection
+//     of the site needs a frontmatter title, docs/ has none), and its path in
+//     docs/ is kept, for the "Edit on GitHub" link;
 //   - links to other pages of docs/ become links to the site;
 //   - links to the rest of the repository (code, LICENSE...) point to GitHub;
-//   - a banner names the latest release, since the site follows main.
+//   - the latest release is named, since the site follows main.
 //
-// It also copies docs/images, and the logo and favicon of the site. The
+// It also copies docs/images, and the favicon of the site. The
 // landing page is a page of the site, in site/src/pages.
 
 import { execFileSync } from 'node:child_process';
@@ -43,7 +44,7 @@ async function markdownFiles(dir, prefix = '') {
 // of the site is the landing page. Other files keep their path.
 const outputPath = (rel) => (rel === 'README.md' ? 'overview.md' : rel.replace(/(^|\/)README\.md$/, '$1index.md'));
 
-// The URL Starlight gives a page: each segment of its path slugged as GitHub
+// The URL the site gives a page: each segment of its path slugged as GitHub
 // does for headings (lowercase, punctuation such as "." dropped).
 function route(rel) {
 	const slug = outputPath(rel)
@@ -78,7 +79,7 @@ async function rewriteLink(target, rel, pages) {
 	return `${GITHUB}/${kind}/main/${resolved}${anchor}`;
 }
 
-async function translate(source, rel, pages, banner) {
+async function translate(source, rel, pages, release) {
 	const lines = source.split('\n');
 	const first = lines.findIndex((line) => line.trim() !== '');
 	const heading = lines[first]?.match(/^#\s+(.+)$/);
@@ -95,8 +96,8 @@ async function translate(source, rel, pages, banner) {
 		}
 	}
 
-	const frontmatter = ['---', `title: ${JSON.stringify(heading[1].replaceAll('`', ''))}`];
-	if (banner) frontmatter.push('banner:', `  content: ${JSON.stringify(banner)}`);
+	const frontmatter = ['---', `title: ${JSON.stringify(heading[1].replaceAll('`', ''))}`, `source: ${JSON.stringify(rel)}`];
+	if (release) frontmatter.push(`release: ${JSON.stringify(release)}`);
 	frontmatter.push('---', '');
 	return frontmatter.join('\n') + lines.join('\n');
 }
@@ -112,9 +113,6 @@ function latestRelease() {
 }
 
 const release = latestRelease();
-const banner = release
-	? `These docs follow the main branch. The latest release is <a href="${GITHUB}/releases/tag/${release}">${release}</a>.`
-	: undefined;
 
 const files = await markdownFiles(docs);
 const pages = new Set(files);
@@ -122,13 +120,11 @@ await rm(content, { recursive: true, force: true });
 for (const rel of files) {
 	const out = join(content, outputPath(rel));
 	await mkdir(dirname(out), { recursive: true });
-	await writeFile(out, await translate(await readFile(join(docs, rel), 'utf8'), rel, pages, banner));
+	await writeFile(out, await translate(await readFile(join(docs, rel), 'utf8'), rel, pages, release));
 }
 
 await rm(join(site, 'public/images'), { recursive: true, force: true });
 await cp(join(docs, 'images'), join(site, 'public/images'), { recursive: true });
-await mkdir(join(site, 'src/assets'), { recursive: true });
-for (const logo of ['icon.svg', 'mark.svg', 'mark-night.svg']) await cp(join(docs, 'images', logo), join(site, 'src/assets', logo));
 await cp(join(docs, 'images/icon.svg'), join(site, 'public/favicon.svg'));
 
 console.log(`synced ${files.length} pages from docs/${release ? `, latest release ${release}` : ''}`);

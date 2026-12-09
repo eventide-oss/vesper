@@ -1,0 +1,404 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// The layout of a page of the docs (#260): the sections on the left, the page
+// in a reading column, its table of contents on the right. On a phone the
+// sections fold behind a button and the table of contents goes under the
+// title.
+import type { MarkdownHeading } from 'astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { sections } from '../docs-nav';
+import Site from './Site.astro';
+import '../styles/prose.css';
+
+interface Props {
+	page: CollectionEntry<'docs'>;
+	headings: MarkdownHeading[];
+}
+const { page, headings } = Astro.props;
+
+const GITHUB = 'https://github.com/eventide-oss/vesper';
+const titles = new Map((await getCollection('docs')).map((entry) => [entry.id, entry.data.title]));
+const href = (slug: string) => `/${slug}/`;
+
+const nav = sections.map((section) => ({
+	label: section.label,
+	items: section.items.map((item) => ({ slug: item.slug, label: item.label ?? titles.get(item.slug) ?? item.slug })),
+}));
+const order = nav.flatMap((section) => section.items.map((item) => ({ ...item, section: section.label })));
+const index = order.findIndex((item) => item.slug === page.id);
+const current = order[index];
+const previous = index > 0 ? order[index - 1] : undefined;
+const next = index >= 0 && index < order.length - 1 ? order[index + 1] : undefined;
+
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const { title, source, release } = page.data;
+---
+
+<Site title={`${title} | Vesper`} description={`${title}: the documentation of Vesper, preview environments for Kubernetes.`} docs>
+	<div class="docs">
+		<aside class="side" aria-label="Docs">
+			<button class="side-toggle" type="button" aria-expanded="false" aria-controls="docs-sections">
+				<span>Docs menu</span>
+				<svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.5" fill="none"></path></svg>
+			</button>
+			<nav id="docs-sections" class="sections" aria-label="Docs sections">
+				{
+					nav.map((section) => (
+						<div class="section">
+							<h2 class="label">{section.label}</h2>
+							<ul>
+								{section.items.map((item) => (
+									<li>
+										<a href={href(item.slug)} aria-current={item.slug === page.id ? 'page' : undefined}>
+											{item.label}
+										</a>
+									</li>
+								))}
+							</ul>
+						</div>
+					))
+				}
+			</nav>
+		</aside>
+
+		<article class="page" data-pagefind-body>
+			<header class="page-head">
+				{
+					current && (
+						<p class="crumbs label" data-pagefind-ignore>
+							{current.section}
+						</p>
+					)
+				}
+				<h1>{title}</h1>
+				<div class="meta" data-pagefind-ignore>
+					{
+						release && (
+							<span>
+								These docs follow the main branch. The latest release is <a href={`${GITHUB}/releases/tag/${release}`}>{release}</a>.
+							</span>
+						)
+					}
+					<a class="edit" href={`${GITHUB}/edit/main/docs/${source}`}>Edit on GitHub</a>
+				</div>
+			</header>
+
+			{
+				toc.length > 1 && (
+					<details class="toc-inline" data-pagefind-ignore>
+						<summary>On this page</summary>
+						<ul>
+							{toc.map((h) => (
+								<li class={`d${h.depth}`}>
+									<a href={`#${h.slug}`}>{h.text}</a>
+								</li>
+							))}
+						</ul>
+					</details>
+				)
+			}
+
+			<div class="prose">
+				<slot />
+			</div>
+
+			<nav class="pager" aria-label="Previous and next pages" data-pagefind-ignore>
+				{
+					previous && (
+						<a class="prev" href={href(previous.slug)}>
+							<span class="label">← Previous</span>
+							<span class="pager-title">{previous.label}</span>
+						</a>
+					)
+				}
+				{
+					next && (
+						<a class="next" href={href(next.slug)}>
+							<span class="label">Next →</span>
+							<span class="pager-title">{next.label}</span>
+						</a>
+					)
+				}
+			</nav>
+		</article>
+
+		{
+			toc.length > 1 && (
+				<nav class="toc" aria-label="On this page">
+					<h2 class="label">On this page</h2>
+					<ul>
+						{toc.map((h) => (
+							<li class={`d${h.depth}`}>
+								<a href={`#${h.slug}`}>{h.text}</a>
+							</li>
+						))}
+					</ul>
+				</nav>
+			)
+		}
+	</div>
+</Site>
+
+<script>
+	// The sections fold behind a button on a phone.
+	const toggle = document.querySelector<HTMLButtonElement>('.side-toggle');
+	toggle?.addEventListener('click', () => {
+		toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+	});
+
+	// The table of contents marks the section being read: the last heading
+	// that has passed the top quarter of the window.
+	const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
+	const targets = [...document.querySelectorAll<HTMLElement>('.prose :is(h2, h3)[id]')].filter((h) => links.has(h.id));
+	const mark = () => {
+		let active: string | undefined;
+		for (const h of targets) if (h.getBoundingClientRect().top < innerHeight / 4) active = h.id;
+		for (const [id, a] of links) a.toggleAttribute('data-active', id === active);
+	};
+	if (targets.length) {
+		addEventListener('scroll', mark, { passive: true });
+		mark();
+	}
+
+	// Each heading gets a link to itself, and each code block a copy button.
+	for (const h of document.querySelectorAll<HTMLElement>('.prose :is(h2, h3, h4)[id]')) {
+		const a = document.createElement('a');
+		a.className = 'anchor';
+		a.href = `#${h.id}`;
+		a.setAttribute('aria-label', `Link to “${h.textContent}”`);
+		a.textContent = '#';
+		h.append(a);
+	}
+	for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre.astro-code')) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'copy';
+		button.textContent = 'Copy';
+		button.addEventListener('click', async () => {
+			await navigator.clipboard.writeText(pre.querySelector('code')?.innerText ?? '');
+			button.textContent = 'Copied';
+			setTimeout(() => (button.textContent = 'Copy'), 1500);
+		});
+		const lang = pre.dataset.language;
+		const bar = document.createElement('div');
+		bar.className = 'code-bar';
+		if (lang && lang !== 'plaintext' && lang !== 'text') bar.append(Object.assign(document.createElement('span'), { textContent: lang }));
+		bar.append(button);
+		pre.before(bar);
+	}
+</script>
+
+<style>
+	.docs {
+		max-width: 87rem;
+		margin: 0 auto;
+		padding: 3rem var(--gutter) 0;
+		display: grid;
+		grid-template-columns: 15rem minmax(0, 47.5rem) 13.5rem;
+		justify-content: space-between;
+		gap: 3rem;
+		align-items: start;
+	}
+	.side,
+	.toc {
+		position: sticky;
+		top: 1.5rem;
+		max-height: calc(100vh - 3rem);
+		overflow-y: auto;
+	}
+	.side-toggle {
+		display: none;
+	}
+	.sections {
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+		padding-bottom: 2rem;
+	}
+	.section h2 {
+		margin: 0 0 0.375rem;
+		padding: 0 0.75rem;
+		font-size: 0.6875rem;
+		font-weight: 400;
+		color: var(--ink-3);
+	}
+	.section ul,
+	.toc ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.section a {
+		display: block;
+		padding: 0.4375rem 0.75rem;
+		border-radius: 8px;
+		font-size: 0.9375rem;
+		line-height: 1.35;
+		color: var(--ink-2);
+	}
+	.section a:hover {
+		background: rgb(16 16 38 / 0.05);
+		color: var(--ink);
+	}
+	.section a[aria-current='page'] {
+		background: var(--night);
+		color: var(--cream);
+		font-weight: 500;
+	}
+	.page {
+		min-width: 0;
+	}
+	.page-head {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		padding-bottom: 1.5rem;
+		border-bottom: 1px solid var(--paper-line);
+	}
+	.crumbs {
+		margin: 0;
+		color: var(--ink-3);
+	}
+	h1 {
+		margin: 0;
+		font-size: clamp(2.5rem, 4.6vw, 3.75rem);
+		font-weight: 400;
+		line-height: 1.02;
+		letter-spacing: -0.035em;
+	}
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem 1.5rem;
+		font-size: 0.875rem;
+		color: var(--ink-3);
+	}
+	.meta a {
+		color: var(--violet);
+		text-decoration: underline;
+	}
+	.meta .edit {
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+		text-decoration: none;
+	}
+	.toc-inline {
+		display: none;
+	}
+	.pager {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem;
+		margin-top: 4rem;
+	}
+	.pager a {
+		flex: 1 1 15rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+		padding: 1.125rem 1.25rem;
+		border: 1px solid var(--paper-line);
+		border-radius: 14px;
+	}
+	.pager a:hover {
+		border-color: var(--ink);
+	}
+	.pager .next {
+		text-align: right;
+	}
+	.pager .label {
+		color: var(--ink-3);
+	}
+	.pager-title {
+		font-size: 1.125rem;
+		font-weight: 500;
+	}
+	.toc {
+		padding-left: 1.25rem;
+		border-left: 1px solid var(--paper-line);
+	}
+	.toc h2 {
+		margin: 0 0 0.5rem;
+		font-size: 0.6875rem;
+		font-weight: 400;
+		color: var(--ink-3);
+	}
+	.toc a,
+	.toc-inline a {
+		display: block;
+		padding: 0.3125rem 0;
+		font-size: 0.875rem;
+		line-height: 1.35;
+		color: var(--ink-3);
+	}
+	.toc .d3,
+	.toc-inline .d3 {
+		padding-left: 0.875rem;
+	}
+	.toc a:hover,
+	.toc a[data-active] {
+		color: var(--ink);
+	}
+	.toc a[data-active] {
+		font-weight: 500;
+	}
+
+	@media (max-width: 74.99rem) {
+		.docs {
+			grid-template-columns: 14rem minmax(0, 1fr);
+		}
+		.toc {
+			display: none;
+		}
+		.toc-inline {
+			display: block;
+			margin-top: 1.5rem;
+			padding: 0.75rem 1rem;
+			border: 1px solid var(--paper-line);
+			border-radius: 12px;
+		}
+		.toc-inline summary {
+			cursor: pointer;
+			font-weight: 500;
+		}
+		.toc-inline ul {
+			margin: 0.5rem 0 0;
+			padding: 0;
+			list-style: none;
+		}
+	}
+	@media (max-width: 49.99rem) {
+		.docs {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 1.5rem;
+			padding-top: 1.5rem;
+		}
+		.side {
+			position: static;
+			max-height: none;
+		}
+		.side-toggle {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			width: 100%;
+			min-height: 2.75rem;
+			padding: 0 1rem;
+			border: 1px solid var(--paper-line);
+			border-radius: 12px;
+			background: var(--white);
+			color: inherit;
+			font: inherit;
+			font-weight: 500;
+			cursor: pointer;
+		}
+		.sections {
+			display: none;
+			padding-top: 1.25rem;
+		}
+		.side-toggle[aria-expanded='true'] + .sections {
+			display: flex;
+		}
+	}
+</style>

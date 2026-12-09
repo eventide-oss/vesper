@@ -3,6 +3,13 @@
 // The footer of the site: the sections of the docs, by what readers come for.
 import Star from './Star.astro';
 
+interface Props {
+	// On the landing page the footer continues its last night band; elsewhere
+	// it stands alone.
+	standalone?: boolean;
+}
+const { standalone = false } = Astro.props;
+
 const GITHUB = 'https://github.com/eventide-oss/vesper';
 
 const columns = [
@@ -43,7 +50,7 @@ const columns = [
 ];
 ---
 
-<footer class="footer">
+<footer class:list={['footer', { standalone }]}>
 	<div class="wrap grid">
 		<div class="about">
 			<span class="brand"><Star size={20} fill="var(--cream)" />vesper</span>
@@ -72,6 +79,14 @@ const columns = [
 		color: var(--cream);
 		margin: 0 0.75rem;
 		padding: 3rem var(--gutter) 4rem;
+	}
+	.standalone {
+		margin-top: 6rem;
+		padding-top: 1rem;
+		border-radius: var(--radius-band) var(--radius-band) 0 0;
+	}
+	.standalone .grid {
+		border-top: 0;
 	}
 	.grid {
 		display: flex;

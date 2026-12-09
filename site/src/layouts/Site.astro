@@ -1,18 +1,20 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
-// The layout of the pages of the site outside the docs: the landing page
-// for now, the docs next (#260).
+// The layout of every page of the site: the landing page, the docs (#260)
+// and the 404 page. The docs pass `docs` for a footer of its own.
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/tokens.css';
 import Footer from '../components/site/Footer.astro';
 import Navbar from '../components/site/Navbar.astro';
+import Search from '../components/site/Search.astro';
 
 interface Props {
 	title: string;
 	description: string;
+	docs?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, docs = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -33,10 +35,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 	</head>
 	<body>
 		<a class="skip" href="#main">Skip to content</a>
-		<Navbar />
+		<Navbar docs={docs} />
 		<main id="main">
 			<slot />
 		</main>
-		<Footer />
+		<Footer standalone={docs} />
+		<Search />
 	</body>
 </html>
