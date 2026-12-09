@@ -3,7 +3,7 @@
 Vesper is a Kubernetes operator and a CLI. This page shows how the pieces fit
 and what happens to a preview from its creation to its deletion. The fields of
 the API are in the [CRD reference](../reference/crd.md); the reasons behind the
-choices are in the [ADRs](decisions/).
+choices are in the design pages below.
 
 ## The pieces
 
@@ -33,8 +33,7 @@ flowchart LR
   each preview, when the operator runs with `--preview-domain`.
 
 Previews live in the namespaces of their users; each one runs in a namespace
-of its own ([ADR-0002](decisions/0002-namespace-per-preview.md),
-[ADR-0003](decisions/0003-namespaced-preview-environment.md)), named after the
+of its own ([isolation](isolation.md)), named after the
 namespace and name of the preview with a hash, for example
 `vesper-team-a-pr-42-3f9c2a1b`. The operator tracks the objects of a preview by
 labels, since an owner reference cannot point to another namespace.
@@ -77,7 +76,7 @@ flowchart TD
   reconciliation: the status says why (`ReconcileError`), and
   controller-runtime retries with a growing delay.
 - **No polling for the TTL.** The operator asks to be called back when the
-  TTL passes ([ADR-0004](decisions/0004-ttl-semantics.md)); changing the TTL
+  TTL passes ([lifecycle](lifecycle.md)); changing the TTL
   reconciles the preview and sets a new delay.
 
 ## The life of a preview
@@ -105,6 +104,21 @@ preview is deleted, by a user or because its TTL passed, the API server keeps
 it until the operator removes the finalizer: the operator first deletes the
 preview namespace, which deletes everything in it, and waits until it is
 gone. A preview is never removed while its namespace remains.
+
+## Design pages
+
+Each theme has a page that says what Vesper does, why, what was rejected, and
+what follows from it, with a log of the decisions that shaped it. A change
+to one of these choices updates its page in the same pull request.
+
+| Page | The question it answers |
+| --- | --- |
+| [Isolation](isolation.md) | How is the code of an unreviewed pull request confined? |
+| [Lifecycle and TTL](lifecycle.md) | When does a preview expire, and what happens then? |
+| [Multi-service previews](multi-service.md) | How does a preview run a whole stack without Helm? |
+| [GitHub integration](github-integration.md) | How does a pull request get its preview, and who decides what runs? |
+| [HTTPS for previews](https.md) | How are previews served over HTTPS without a key in their namespace? |
+| [Implementation](implementation.md) | How is the operator built and tested? |
 
 ## Where to read the code
 

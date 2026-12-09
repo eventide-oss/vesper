@@ -3,7 +3,7 @@
 This guide connects Vesper to GitHub: each pull request of a repository gets
 a preview of its own, which follows its pushes and closes with it, and a
 comment on the pull request gives its URL. It is the GitHub integration of
-v0.2 ([ADR-0007](../architecture/decisions/0007-github-integration.md)), available from
+v0.2 ([GitHub integration design](../architecture/github-integration.md)), available from
 `v0.2.0-rc.2`.
 
 It has two parts, for two roles:

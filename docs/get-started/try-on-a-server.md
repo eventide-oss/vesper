@@ -278,7 +278,7 @@ operator starts.
 ## 7. Serve previews over HTTPS
 
 Vesper serves previews over HTTPS with the default certificate of the ingress
-controller ([ADR-0006](../architecture/decisions/0006-preview-tls.md)): one wildcard certificate for
+controller ([HTTPS design](../architecture/https.md)): one wildcard certificate for
 `*.preview.example.com`, from Let's Encrypt. Let's Encrypt issues wildcards
 only through the DNS-01 challenge: [cert-manager](https://cert-manager.io/)
 proves that you control the domain by writing a TXT record through the API of

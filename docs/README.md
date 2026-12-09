@@ -31,9 +31,14 @@ from a first preview to the design of the operator.
 
 - [Architecture](architecture/README.md): the pieces of Vesper, a
   reconciliation step by step, and the life of a preview.
-- [Design decisions](architecture/decisions/): why the important choices
-  were made. They are being rewritten as one design page per theme
-  ([#252](https://github.com/eventide-oss/vesper/issues/252)).
+- Design pages, one per theme, each with the problem, the decision, the
+  alternatives, the consequences and a decision log:
+  [isolation](architecture/isolation.md),
+  [lifecycle and TTL](architecture/lifecycle.md),
+  [multi-service previews](architecture/multi-service.md),
+  [GitHub integration](architecture/github-integration.md),
+  [HTTPS for previews](architecture/https.md) and
+  [implementation](architecture/implementation.md).
 
 ## Compare
 

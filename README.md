@@ -71,7 +71,7 @@ isolated and does not stay forever.
   with k3s, a domain and HTTPS
 - [Cheat sheet](docs/reference/cheatsheet.md): the everyday commands
 - [vesperctl reference](docs/reference/cli.md) and [CRD reference](docs/reference/crd.md)
-- [Architecture](docs/architecture/README.md) and the [decision records](docs/architecture/decisions/)
+- [Architecture](docs/architecture/README.md) and its [design pages](docs/architecture/README.md#design-pages)
 - [Vesper, Argo CD and Flux](docs/compare/argo-cd-and-flux.md): how Vesper compares, and
   when to choose which
 - [Security model](docs/security/README.md) and [metrics](docs/reference/metrics.md)

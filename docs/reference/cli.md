@@ -216,7 +216,7 @@ preview environment "pr-42" extended by 2h0m0s: ttl 26h0m0s, expires at 2026-11-
 ```
 
 A ttl cannot exceed 168h: a preview lives 7 days at most, extensions
-included (ADR-0004). vesperctl checks it before sending anything, and says by
+included ([lifecycle](../architecture/lifecycle.md)). vesperctl checks it before sending anything, and says by
 how much the preview can still be extended:
 
 ```text
