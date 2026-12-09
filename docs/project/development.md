@@ -869,7 +869,8 @@ and `site/scripts/sync-docs.mjs` translates `docs/` for it at each build. The
 first heading of a page becomes its title, links between pages become links of
 the site, and links to the rest of the repository point to GitHub. Write the
 docs as before, for GitHub; the site follows. The home page of the site is not in
-`docs/`: it is written for the site, in `site/src/landing/index.mdx`, and
+`docs/`: it is a page of the site, `site/src/pages/index.astro`, with its own
+layout and the design tokens of `site/src/styles/tokens.css`, and
 `docs/README.md` becomes its Overview page.
 
 Run it locally, with Node 22.23.4 or later:

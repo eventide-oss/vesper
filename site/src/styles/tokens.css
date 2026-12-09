@@ -1,0 +1,143 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The design system of the site (#259): colors by role, type, space and
+ * radii. Night bands carry the product, paper bands the story; Gold is the
+ * action and Ready, Dusk is risk. See docs/project/brand.md.
+ */
+:root {
+	--night: #101026;
+	--night-2: #1a1838;
+	--night-line: rgb(255 244 214 / 0.12);
+	--cream: #fff4d6;
+	--cream-2: #cfc7b8;
+	--haze: #b8b0c8;
+	--haze-2: #9a93a8;
+	--night-mute: #8e86a8;
+
+	--paper: #f7f3ea;
+	--paper-line: #e2dacb;
+	--white: #ffffff;
+	--ink: #101026;
+	--ink-2: #3b3654;
+	--ink-3: #5e5878;
+	--paper-mute: #8a839a;
+
+	--gold: #ffe29a;
+	--gold-ink: #6b520a;
+	--violet: #4a2670;
+	--violet-soft: #c9bbee;
+	--violet-line: #8c78c8;
+	--dusk: #f2784b;
+	--dusk-ink: #b2471f;
+
+	--font: 'Instrument Sans Variable', system-ui, sans-serif;
+	--mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+	--content: 76rem;
+	--gutter: 1.5rem;
+	--radius-control: 10px;
+	--radius-panel: 16px;
+	--radius-band: 28px;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--font);
+	font-size: 1.0625rem;
+	line-height: 1.6;
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+.skip {
+	position: absolute;
+	left: 1rem;
+	top: -4rem;
+	z-index: 10;
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius-control);
+	background: var(--gold);
+	color: var(--night);
+	font-weight: 600;
+}
+
+.skip:focus {
+	top: 1rem;
+}
+
+.wrap {
+	max-width: var(--content);
+	margin-inline: auto;
+}
+
+.label {
+	font-family: var(--mono);
+	font-size: 0.75rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 3rem;
+	padding: 0 1.375rem;
+	border-radius: var(--radius-control);
+	border: 1px solid transparent;
+	font-size: 1rem;
+	font-weight: 500;
+}
+
+.btn-gold {
+	background: var(--gold);
+	color: var(--night);
+	font-weight: 600;
+}
+
+.btn-line {
+	border-color: var(--ink-3);
+}
+
+.pill {
+	display: inline-block;
+	padding: 0.1875rem 0.625rem;
+	border: 1px solid;
+	border-radius: 999px;
+	font-family: var(--mono);
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+.pill-pending {
+	border-color: var(--violet-line);
+	color: var(--violet-soft);
+}
+
+.pill-ready {
+	border-color: var(--gold);
+	color: var(--gold);
+}
+
+.pill-expired {
+	border-color: var(--dusk);
+	color: var(--dusk);
+}
