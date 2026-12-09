@@ -26,10 +26,13 @@ private address for Code of Conduct reports).
 - **Everyday changes** (bug fixes, small features, documentation) are decided in
   the issue and the pull request. A maintainer's approval is enough.
 - **Significant changes** (public API such as the CRD, security model,
-  dependencies with a large footprint, project direction) are written down as an
-  Architecture Decision Record in `docs/architecture/decisions/` and discussed in the pull request
-  that adds it. We aim for consensus; when there is none, the maintainers
-  decide, and the record states the alternatives that were rejected and why.
+  dependencies with a large footprint, project direction) are written down in
+  the design page of their theme, in `docs/architecture/`, and discussed in
+  the pull request that changes it: the page says what Vesper does and why,
+  the alternatives that were rejected, and a new line in its decision log. We
+  aim for consensus; when there is none, the maintainers decide. The
+  Architecture Decision Records written before v0.3 are kept in
+  `docs/project/archive/adr/`.
 - **Merging**: a pull request is merged by a maintainer other than its author
   when the project has more than one. With a single maintainer, the author
   merges only once CI is green. AI agents never merge.

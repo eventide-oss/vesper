@@ -53,8 +53,7 @@ open a port on the nodes. The API server refuses more than 5 replicas.
 
 ### A preview is isolated on the network
 
-Two NetworkPolicies in each preview namespace ([ADR-0005](../architecture/decisions/0005-network-isolation.md),
-amended by [ADR-0008](../architecture/decisions/0008-multi-service-previews.md)) control who reaches a
+Two NetworkPolicies in each preview namespace ([isolation](../architecture/isolation.md)) control who reaches a
 preview. Inside the preview, every pod reaches every port of the others, so
 that its components call each other. From namespaces that are not previews
 (the ingress controller), only the pods of the exposed component are reached,
@@ -156,7 +155,7 @@ read-only root filesystem, in a namespace that enforces it.
 ### HTTPS without private keys in previews
 
 With `--preview-tls`, previews are served over HTTPS with the default
-certificate of the ingress controller ([ADR-0006](../architecture/decisions/0006-preview-tls.md)):
+certificate of the ingress controller ([HTTPS design](../architecture/https.md)):
 no certificate or key is ever written to a preview namespace.
 
 - Code: [`ingress.go`](../../internal/controller/ingress.go).
@@ -167,7 +166,7 @@ no certificate or key is ever written to a preview namespace.
 ### Generated secrets stay out of the spec
 
 A preview gets its credentials, such as a database password, from
-`spec.generatedSecrets` ([ADR-0008](../architecture/decisions/0008-multi-service-previews.md)): the
+`spec.generatedSecrets` ([multi-service design](../architecture/multi-service.md)): the
 operator generates each value once, 32 letters and digits from
 `crypto/rand`, and keeps it in the Secret `generated-secrets` of the preview
 namespace, which is deleted with the preview. A container reads it with
@@ -198,7 +197,7 @@ limited to the namespaces of previews. What bounds it:
 ### The webhook endpoint authenticates every delivery
 
 `vesper-github`, the GitHub integration, is the only part of Vesper that
-faces the Internet ([ADR-0007](../architecture/decisions/0007-github-integration.md)). It reads a
+faces the Internet ([GitHub integration design](../architecture/github-integration.md)). It reads a
 delivery with a limit of 5 MiB and checks its HMAC SHA-256 signature, in
 constant time, before anything looks at it; it never logs the secret or the
 payload. It has no right on Secrets: the secret of the GitHub App is mounted

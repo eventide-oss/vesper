@@ -30,7 +30,7 @@ version and update the file and the table above.
 ## Operator layout
 
 The operator (the "manager") was scaffolded with Kubebuilder v4 (see
-[ADR-0001](../architecture/decisions/0001-use-kubebuilder.md)). The scaffold that Kubebuilder writes
+[implementation](../architecture/implementation.md)). The scaffold that Kubebuilder writes
 by itself is kept as generated; files that duplicate the repository's own
 conventions (README, Makefile, CI workflows, lint config) were not taken.
 
@@ -213,7 +213,7 @@ until their next rollout: a quota does not evict pods it already admitted.
 
 Each preview namespace has a NetworkPolicy named `preview` that denies all
 traffic to and from its pods, except
-([ADR-0005](../architecture/decisions/0005-network-isolation.md)):
+([isolation](../architecture/isolation.md)):
 
 | Direction | Allowed |
 | --- | --- |
@@ -318,7 +318,7 @@ TLS section for its host that names no Secret, and `status.url` starts with
 `https://`. The ingress controller serves the host with its **default
 certificate**, which must be a wildcard for `*.<preview domain>`: it is
 configured once, and no private key is copied into preview namespaces
-([ADR-0006](../architecture/decisions/0006-preview-tls.md)). Without the flag, nothing changes; when
+([HTTPS design](../architecture/https.md)). Without the flag, nothing changes; when
 it is removed, the TLS sections go at the next reconciliation.
 
 With Traefik, two settings, both on by default in its Helm chart and in k3s
@@ -347,7 +347,7 @@ the TLS section and the URL; kind has no ingress controller there.
 
 A preview expires `spec.ttl` after its creation: `status.expiresAt` is
 `metadata.creationTimestamp + spec.ttl`, recomputed at every reconciliation
-(`ttl.go`, [ADR-0004](../architecture/decisions/0004-ttl-semantics.md)). The `Expires` column of
+(`ttl.go`, [lifecycle](../architecture/lifecycle.md)). The `Expires` column of
 `kubectl get pe` and `vesperctl get` show it.
 
 - The controller does not poll: each reconciliation returns
@@ -405,7 +405,7 @@ kubectl delete namespace -l vesper.eventide.dev/preview-namespace=<namespace>,ve
 ### How Vesper tracks preview objects
 
 The reasons for this design, and the alternatives, are in
-[ADR-0002](../architecture/decisions/0002-namespace-per-preview.md).
+[isolation](../architecture/isolation.md).
 
 Every object Vesper creates for a preview (the namespace, the Deployment, its
 pods, the Service and the Ingress) carries the same three labels, set by
@@ -766,7 +766,7 @@ checks the checksums and the version the Linux binary prints.
 
 ## vesper-github
 
-`vesper-github` is the GitHub integration of v0.2 ([ADR-0007](../architecture/decisions/0007-github-integration.md)):
+`vesper-github` is the GitHub integration of v0.2 ([GitHub integration design](../architecture/github-integration.md)):
 a second program, `cmd/vesper-github`, built into the same image as the
 operator, and deployed next to it by `config/github`. It is the only part of
 Vesper that faces the Internet. It receives and authenticates the webhooks

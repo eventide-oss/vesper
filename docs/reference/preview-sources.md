@@ -4,7 +4,7 @@ A `PreviewSource` allows a GitHub repository to have previews of its pull
 requests, and says how to build them. It is the list of the GitHub
 integration: a pull request of a repository without a `PreviewSource` gets no
 preview, even if the GitHub App of Vesper is installed on it
-([ADR-0007](../architecture/decisions/0007-github-integration.md)).
+([GitHub integration design](../architecture/github-integration.md)).
 
 > `vesper-github`, the GitHub integration of v0.2, reads the sources.
 > [Previews from pull requests](../guides/github-integration.md) sets it up, from the
@@ -87,7 +87,7 @@ request event arrives: use it only when the image is pushed before.
 ### Several services
 
 A preview can run a stack instead of one image: a frontend, an API, a
-database ([ADR-0008](../architecture/decisions/0008-multi-service-previews.md)). Give
+database ([multi-service design](../architecture/multi-service.md)). Give
 `defaults.components` instead of `image`, with the fields of the components
 of a [`PreviewEnvironment`](crd.md), where `image` is a template:
 

@@ -1,3 +1,8 @@
+> **Archived.** Vesper no longer writes ADRs: a decision updates the design
+> page of its theme in `docs/architecture/` and adds a line to its decision
+> log. These records are kept as the history of the decisions made before
+> v0.3.
+
 # ADR-NNNN: Title in the imperative ("Use X for Y")
 
 - **Status:** Proposed | Accepted | Deprecated | Superseded by ADR-NNNN
