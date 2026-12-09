@@ -153,9 +153,9 @@ func TestCLI(t *testing.T) {
 		code, stdout, stderr := vesperctl(t, "list", "-n", ns)
 		checkResult(t, code, stdout, stderr, 0, "")
 		checkLines(t, stdout,
-			`^NAMESPACE\s+NAME\s+PHASE\s+AGE$`,
-			`^`+ns+`\s+pr-12\s+<none>\s+\d+s$`,
-			`^`+ns+`\s+pr-42\s+Ready\s+\d+s$`,
+			`^NAMESPACE\s+NAME\s+PHASE\s+READY\s+AGE$`,
+			`^`+ns+`\s+pr-12\s+<none>\s+0/1\s+\d+s$`,
+			`^`+ns+`\s+pr-42\s+Ready\s+1/1\s+\d+s$`,
 		)
 	})
 
