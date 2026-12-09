@@ -14,7 +14,7 @@ running copy of your application at that version, with its own URL, isolated
 from the others, and deleted automatically when its time to live (TTL) ends.
 It is an operator that runs in your cluster, and a CLI, `vesperctl`.
 
-**[Quickstart](docs/quickstart.md)** · **[Documentation](https://eventide-oss.github.io/vesper/)** ·
+**[Quickstart](docs/quickstart.md)** · **[Documentation](https://vesperctl.dvmnthonyy.me/)** ·
 **[Security model](docs/security.md)** · **[Contributing](CONTRIBUTING.md)**
 
 ## How it works
@@ -78,7 +78,7 @@ isolated and does not stay forever.
 - [Development](docs/development.md): build and run Vesper from source
 
 All the guides are listed in [docs/](docs/README.md), and published on the
-[documentation site](https://eventide-oss.github.io/vesper/).
+[documentation site](https://vesperctl.dvmnthonyy.me/).
 
 ## Where we're going
 

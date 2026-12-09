@@ -86,7 +86,7 @@ the form:
 | Field | Value |
 | --- | --- |
 | GitHub App name | a name of your own, unique on GitHub, such as `Acme Preview`. The bot that comments is `<slug>[bot]` |
-| Homepage URL | your site, or `https://eventide-oss.github.io/vesper/` |
+| Homepage URL | your site, or `https://vesperctl.dvmnthonyy.me/` |
 | Callback URL, Setup URL | empty |
 | Request user authorization (OAuth) during installation | unchecked |
 | Webhook → Active | checked |

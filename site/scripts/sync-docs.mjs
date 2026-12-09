@@ -18,7 +18,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promi
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const BASE = '/vesper';
+export const BASE = '';
 const GITHUB = 'https://github.com/eventide-oss/vesper';
 
 const site = resolve(dirname(fileURLToPath(import.meta.url)), '..');
