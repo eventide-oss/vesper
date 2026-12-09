@@ -19,12 +19,16 @@ from a first preview to the design of the operator.
   [an example workflow](../examples/github-actions/preview.yml).
 - [Databases in a preview](guides/databases.md): run a database as a
   component, with its user, a volume and seed data from its image.
+- [Install with Flux or Argo CD](guides/gitops.md): keep Vesper and its
+  `PreviewSource` objects in Git, and get each release as a pull request
+  from Renovate.
 - [Troubleshooting](guides/troubleshooting.md): what each phase and reason
   means, the commands that show the cause, and the usual fix.
 
 ## Security
 
-- [Security model](security/README.md): what Vesper protects against, its
+- [Security model](security/README.md): the risks of running unreviewed
+  code, what Vesper enforces against each, what it protects against, its
   known limits, and a hardening checklist.
 
 ## Architecture

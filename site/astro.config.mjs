@@ -61,7 +61,7 @@ export default defineConfig({
 			// The eight sections of the docs, one folder of docs/ each (#252).
 			sidebar: [
 				{ label: 'Get started', items: ['overview', 'get-started/quickstart', 'get-started/try-on-a-server'] },
-				{ label: 'Guides', items: ['guides/github-integration', 'guides/databases', 'guides/troubleshooting'] },
+				{ label: 'Guides', items: ['guides/github-integration', 'guides/databases', 'guides/gitops', 'guides/troubleshooting'] },
 				{ label: 'Security', items: [{ label: 'Security model', slug: 'security' }] },
 				{
 					label: 'Architecture',

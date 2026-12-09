@@ -11,12 +11,41 @@ on Kubernetes: a vulnerability there can break them. Vesper does not provide
 hard multi-tenant isolation. Do not run previews of untrusted code on a cluster
 that also runs sensitive workloads.
 
+## Vesper against untrusted code
+
+The code of a pull request has not been reviewed yet, and may come from a
+fork: Vesper treats it as hostile. Argo CD and Flux trust what they are given,
+which is right for reviewed manifests in production; for a preview, what
+protects the cluster is whatever the team wrote into its template. Vesper
+enforces the same frame on every preview, without configuration:
+
+| Risk, with unreviewed code | What Vesper enforces | A preview from Argo CD or Flux, by default |
+| --- | --- | --- |
+| A root or privileged container escapes to the node | the `restricted` Pod Security profile on the namespace: no root, no privileged container, no `hostPath`, every capability dropped | nothing |
+| The preview calls the other applications of the cluster, or a production database | a NetworkPolicy that denies everything, with explicit exceptions: the exposed component reachable from outside the previews (the ingress controller), DNS, the components of the preview between themselves | to write yourself |
+| The code calls the Kubernetes API or the kubelet to take over the cluster | the policy also denies the API server and the addresses of the nodes, an often missed path; no ServiceAccount token is mounted | open |
+| A pull request starts 50 pods or fills the disk (mining, a loop) | a ResourceQuota and a LimitRange per preview; volumes capped at 5Gi | to write yourself |
+| A pull request changes its own deployment | the stack is described in a `PreviewSource`, outside the repository, by an administrator; the pull request only brings its images | the chart often lives in the repository of the pull request |
+| A pull request from a fork deploys malicious code | denied by default; with `forkPullRequests: RequireLabel`, a maintainer must add a label, which approves only the commits pushed before it | to filter yourself |
+| Passwords written in the configuration | `generatedSecrets`: a value generated per preview, never in Git, in the pull request or in its comment | to manage yourself |
+| A preview stays up while its pull request is forgotten | a TTL, reset by each commit, at most 7 days | until the pull request closes |
+
+The CI of Vesper checks the network isolation on every change with kindnet,
+Calico and Cilium (the Isolation workflow). The rest of this page gives, for
+each guarantee, the code that enforces it and the test that checks it.
+
+The limit stays the same: a namespace is a soft boundary. Vesper reduces the
+risk a lot; it does not replace a virtual machine or a cluster per preview.
+[Vesper, Argo CD and Flux](../compare/argo-cd-and-flux.md) compares the tools
+beyond security.
+
 ## Threat model
 
 | Who | What they control | What Vesper must prevent |
 | --- | --- | --- |
 | The code of a pull request | everything inside the containers of its preview | reaching other previews, the API server, the nodes, the services of the cluster; running as root or with privileges; using more than its share of the cluster; staying after its TTL |
-| A user who creates previews | the spec of a `PreviewEnvironment`: image, port, replicas, env, TTL | running unpinned images, unbounded previews, or objects outside the preview namespace; taking over a namespace or an object Vesper did not create |
+| The author of a pull request, with the GitHub integration | the code of the images, the branch, the title, the labels they may set | changing the stack of the preview; getting a preview from a fork without the approval of a maintainer; injecting a branch name or a title into a name, a label or a command |
+| A user who creates previews | the spec of a `PreviewEnvironment`: its components (image, port, replicas, env, `runAsUser`, volumes), its generated secrets, its TTL | running unpinned images, unbounded previews, or objects outside the preview namespace; taking over a namespace or an object Vesper did not create |
 | Someone on the Internet | requests to the public address of previews | reaching anything but the application of a preview through the ingress controller |
 | The operator, if compromised | its own rights | as little as possible: no listing or watching of Secrets, no pod creation, no write outside what previews need |
 
