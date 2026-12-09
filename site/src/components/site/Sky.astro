@@ -1,0 +1,133 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// The sky of the hero: the star of a preview rises when its pull request
+// opens (Pending), shines when the stack is ready, and sets when it expires.
+// One clock, the one of the SVG, drives the star and the notes under it.
+// With reduced motion, the star stays at the top and every note shows.
+const STAR =
+	'M 128 4 C 137.92 98.24 157.76 118.08 252 128 C 157.76 137.92 137.92 157.76 128 252 C 118.08 157.76 98.24 137.92 4 128 C 98.24 118.08 118.08 98.24 128 4 Z';
+// Rise, shine, set: the share of the 12 s cycle where each phase starts.
+const keyTimes = '0;0.08;0.33;0.6;0.85;1';
+---
+
+<div class="sky">
+	<svg class="sky-svg" viewBox="0 0 1216 330" aria-hidden="true">
+		<defs>
+			<linearGradient id="sky-horizon" x1="0" x2="1216" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+				<stop offset="0" stop-color="#FFE29A" stop-opacity="0"></stop>
+				<stop offset="0.2" stop-color="#FFE29A" stop-opacity="0.7"></stop>
+				<stop offset="0.8" stop-color="#FFE29A" stop-opacity="0.7"></stop>
+				<stop offset="1" stop-color="#FFE29A" stop-opacity="0"></stop>
+			</linearGradient>
+			<clipPath id="sky-above"><rect width="1216" height="291"></rect></clipPath>
+		</defs>
+		<path
+			id="sky-arc"
+			d="M 80 290 A 528 250 0 0 1 1136 290"
+			fill="none"
+			stroke="#FFE29A"
+			stroke-opacity="0.5"
+			stroke-width="1.5"
+			stroke-dasharray="1 7"
+			stroke-linecap="round"></path>
+		<line x1="0" y1="290" x2="1216" y2="290" stroke="url(#sky-horizon)"></line>
+		<g clip-path="url(#sky-above)">
+			<g>
+				<circle r="34" fill="#FFE29A" opacity="0.12"></circle>
+				<path d={STAR} transform="translate(-20 -20) scale(0.156)" fill="#FFF4D6">
+					<animate
+						attributeName="fill"
+						values="#FFF4D6;#FFF4D6;#FFE29A;#FFE29A;#F2784B;#F2784B"
+						keyTimes={keyTimes}
+						dur="12s"
+						repeatCount="indefinite"></animate>
+				</path>
+				<animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;0.5;0.5;1;1" keyTimes={keyTimes}>
+					<mpath href="#sky-arc"></mpath>
+				</animateMotion>
+			</g>
+		</g>
+	</svg>
+	<div class="note n-pending">
+		<span>pull request #42 opened</span>
+		<span class="pill pill-pending">Pending</span>
+	</div>
+	<div class="note n-ready">
+		<span class="pill pill-ready">Ready 3/3</span>
+		<span>web · api · postgres</span>
+	</div>
+	<div class="note n-expired">
+		<span>no commit for 24h</span>
+		<span class="pill pill-expired">Expired</span>
+	</div>
+</div>
+
+<script>
+	const sky = document.querySelector<HTMLElement>('.sky');
+	const svg = sky?.querySelector<SVGSVGElement>('svg');
+	if (sky && svg) {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			svg.pauseAnimations();
+			svg.setCurrentTime(5);
+		} else {
+			// The same cut points as keyTimes: rising, at the top, setting.
+			const phase = (t: number) => (t < 3.96 ? 'pending' : t < 7.2 ? 'ready' : 'expired');
+			setInterval(() => (sky.dataset.phase = phase(svg.getCurrentTime() % 12)), 200);
+		}
+	}
+</script>
+
+<style>
+	.sky {
+		position: relative;
+		max-width: var(--content);
+		margin: 4.5rem auto 0;
+		aspect-ratio: 1216 / 330;
+	}
+	.sky-svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.note {
+		position: absolute;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		font-family: var(--mono);
+		font-size: 0.75rem;
+		color: var(--haze);
+		transition: opacity 0.4s;
+	}
+	.sky[data-phase] .note {
+		opacity: 0.25;
+	}
+	.sky[data-phase='pending'] .n-pending,
+	.sky[data-phase='ready'] .n-ready,
+	.sky[data-phase='expired'] .n-expired {
+		opacity: 1;
+	}
+	.n-pending {
+		left: 3%;
+		top: 60%;
+		align-items: flex-start;
+	}
+	.n-ready {
+		left: 50%;
+		top: 24%;
+		transform: translateX(-50%);
+		align-items: center;
+	}
+	.n-expired {
+		right: 3%;
+		top: 60%;
+		align-items: flex-end;
+	}
+	@media (max-width: 40rem) {
+		.note {
+			display: none;
+		}
+	}
+</style>

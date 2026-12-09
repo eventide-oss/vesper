@@ -9,9 +9,8 @@
 //   - links to the rest of the repository (code, LICENSE...) point to GitHub;
 //   - a banner names the latest release, since the site follows main.
 //
-// It also copies docs/images, the logo and favicon of the site, and the
-// landing page, which lives in site/src/landing: it is written for the site,
-// not for GitHub.
+// It also copies docs/images, and the logo and favicon of the site. The
+// landing page is a page of the site, in site/src/pages.
 
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -131,6 +130,5 @@ await cp(join(docs, 'images'), join(site, 'public/images'), { recursive: true })
 await mkdir(join(site, 'src/assets'), { recursive: true });
 for (const logo of ['icon.svg', 'mark.svg', 'mark-night.svg']) await cp(join(docs, 'images', logo), join(site, 'src/assets', logo));
 await cp(join(docs, 'images/icon.svg'), join(site, 'public/favicon.svg'));
-await cp(join(site, 'src/landing/index.mdx'), join(content, 'index.mdx'));
 
 console.log(`synced ${files.length} pages from docs/${release ? `, latest release ${release}` : ''}`);

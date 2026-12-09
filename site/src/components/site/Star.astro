@@ -1,0 +1,17 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// The curved star of Vesper (docs/images/mark.svg), drawn inline so that its
+// color follows the page. Decorative: the text next to it names Vesper.
+interface Props {
+	size?: number;
+	fill?: string;
+	class?: string;
+}
+const { size = 20, fill = 'currentColor', class: className } = Astro.props;
+---
+
+<svg class={className} width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
+	<path
+		d="M 128 4 C 137.92 98.24 157.76 118.08 252 128 C 157.76 137.92 137.92 157.76 128 252 C 118.08 157.76 98.24 137.92 4 128 C 98.24 118.08 118.08 98.24 128 4 Z"
+		fill={fill}></path>
+</svg>

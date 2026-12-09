@@ -51,7 +51,14 @@ docs.
 
 ## Type
 
-Inter for titles and text; JetBrains Mono for code, commands and labels.
+Instrument Sans for titles and text; JetBrains Mono for code, commands and
+labels. Titles are set light and tight, often in two tones: the first sentence
+in Cream or Night, the second muted.
+
+On the site, night bands carry the product (the hero, the proofs, the
+terminal) and alternate with bands on a paper ground, `#F7F3EA`, that carry
+the story. The tokens are in
+[`site/src/styles/tokens.css`](../../site/src/styles/tokens.css).
 
 ## Rules
 

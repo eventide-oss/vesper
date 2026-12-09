@@ -1,0 +1,1049 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// The landing page (#259): one promise, three proofs, one action. Each
+// section answers one question of a reader; see the design system in
+// src/styles/tokens.css.
+import Site from '../layouts/Site.astro';
+import Sky from '../components/site/Sky.astro';
+import Star from '../components/site/Star.astro';
+
+const guarantees = [
+	{
+		title: 'A namespace that belongs to the pull request',
+		text: 'The restricted Pod Security profile, a quota on CPU, memory and disk, and no service account token. A container that tries to escalate is refused before it starts.',
+	},
+	{
+		title: 'A network that says no',
+		text: 'A default-deny policy, then only what the stack needs: DNS, the public internet and the ingress. The API server, the kubelets and the cloud metadata address stay out of reach, even through a node IP.',
+	},
+	{
+		title: 'Nothing of yours leaks in',
+		text: 'Previews never reach each other. Their secrets come from the PreviewSource, generated for each preview, never from the branch.',
+	},
+];
+
+// The paths a preview cannot take; group is the guarantee that closes it.
+const paths = [
+	{ group: 1, label: 'kube-apiserver', note: 'even through a public node IP' },
+	{ group: 1, label: 'kubelet :10250', note: 'node addresses denied' },
+	{ group: 1, label: '169.254.169.254', note: 'cloud credentials' },
+	{ group: 2, label: 'other previews', note: 'one namespace each' },
+	{ group: 0, label: 'privileged pods', note: 'restricted profile' },
+];
+
+const services = ['web', 'api', 'postgres'];
+
+const phases = [
+	{ pill: 'pill-pending', phase: 'Pending', title: 'Opened', text: 'The namespace, the quota and the network rules come first. Then the images.' },
+	{ pill: 'pill-ready', phase: 'Ready', title: 'Every commit', text: 'A new image rolls out, and the time to live starts again.' },
+	{ pill: 'pill-expired', phase: 'Expired', title: 'Forgotten', text: 'No commit for 24 hours: the preview goes, the pull request stays.' },
+	{ pill: '', phase: 'Deleted', title: 'Merged or closed', text: 'The namespace and everything in it are deleted. Nothing lingers.' },
+];
+
+const compare = [
+	['Who chooses what runs', 'You, in a PreviewSource', 'The manifests in the branch'],
+	['Network and API access', 'Denied, enforced', 'Up to you to add'],
+	['Forgotten previews', 'Expire after 24 hours without a commit', 'Stay until the pull request closes'],
+];
+---
+
+<Site
+	title="Vesper: preview environments for Kubernetes, one per pull request"
+	description="Vesper gives each pull request its own preview, in a namespace that cannot reach your cluster, your nodes or your cloud. Open source, Apache-2.0.">
+	<section class="hero">
+		<div class="wrap hero-grid">
+			<div class="hero-title">
+				<span class="label gold">Preview environments for Kubernetes</span>
+				<h1>Run every pull request.<br /><span class="mute">Trust none of them.</span></h1>
+			</div>
+			<div class="hero-side">
+				<p class="lead">
+					Vesper gives each pull request its own preview, in a namespace that can't reach your cluster, your nodes or your cloud. It is
+					gone when the pull request is.
+				</p>
+				<div class="buttons">
+					<a class="btn btn-gold" href="/get-started/quickstart/">Get started</a>
+					<a class="btn btn-line" href="/security/">Read the security model</a>
+				</div>
+			</div>
+		</div>
+		<Sky />
+		<ul class="proofs wrap">
+			<li>✓ isolation tested on kindnet, Calico and Cilium</li>
+			<li>✓ releases with signed provenance</li>
+			<li>✓ Apache-2.0</li>
+		</ul>
+	</section>
+
+	<section class="band paper problem">
+		<div class="wrap problem-grid">
+			<span class="label tag">The problem</span>
+			<div class="rv problem-text">
+				<p class="statement">
+					A pull request is code nobody has reviewed yet. <span class="mute">Most preview tools run it with the rights of your staging, next to everything else you own.</span>
+				</p>
+				<div class="columns">
+					<p>
+						On a public repository, anyone can open one. A Dockerfile that calls the cloud metadata address, a pod that talks to the API
+						server, a job that never stops: a preview is the easiest way into a cluster.
+					</p>
+					<p>Vesper starts from the other end. Every preview is closed by default, and you open only what it needs. The pull request never decides what runs.</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="band night" aria-labelledby="isolation">
+		<div class="wrap stack">
+			<div class="rv head">
+				<div class="head-text">
+					<span class="label gold">01 · Isolation</span>
+					<h2 id="isolation">Isolated by default. <span class="mute">Opened on purpose.</span></h2>
+				</div>
+				<a class="more" href="/security/">Read the threat model →</a>
+			</div>
+			<div class="iso" data-open="1">
+				<div class="rv accordion">
+					{
+						guarantees.map((g, i) => (
+							<div class="acc">
+								<h3>
+									<button type="button" aria-expanded={i === 1 ? 'true' : 'false'} aria-controls={`guarantee-${i}`} data-index={i}>
+										<span>{g.title}</span>
+										<span class="sign" aria-hidden="true" />
+									</button>
+								</h3>
+								<p id={`guarantee-${i}`} hidden={i !== 1}>
+									{g.text}
+								</p>
+							</div>
+						))
+					}
+				</div>
+				<div class="plan">
+					<div class="ns">
+						<span class="ns-name">ns/vesper-demo-pr-42-3f9c2a1b</span>
+						<span class="ns-meta" data-group="0">restricted · quota · no token</span>
+						<span class="svc svc-exposed">web <small>exposed</small></span>
+						<span class="svc">api <small>internal</small></span>
+						<span class="svc">postgres <small>internal</small></span>
+					</div>
+					<ul class="paths">
+						{
+							paths.map((p, i) => (
+								<li data-group={p.group}>
+									<span class="drawn" style={`--from: ${18 + i * 4}%; --to: ${24 + i * 4}%`}>
+										<span class="cut" />
+										<span>
+											<span class="path-label">✕ {p.label}</span>
+											<span class="path-note">{p.note}</span>
+										</span>
+									</span>
+								</li>
+							))
+						}
+					</ul>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="band paper" aria-labelledby="pull-requests">
+		<div class="wrap pr">
+			<div class="rv pr-text">
+				<span class="label violet">02 · Pull requests</span>
+				<h2 id="pull-requests">The pull request asks. <span class="mute">You decide what runs.</span></h2>
+				<ol class="steps">
+					<li>
+						<span
+							><b>You describe the stack once.</b> A PreviewSource names the images, the ports and the database. It lives in your cluster, not
+							in the branch.</span
+						>
+					</li>
+					<li><span><b>A pull request opens.</b> Vesper waits for the image of your CI, then deploys the stack. Forks wait for a maintainer's label.</span></li>
+					<li><span><b>One comment, kept up to date.</b> The URL, the commit, each service and when it expires.</span></li>
+				</ol>
+			</div>
+			<figure class="rv comment" aria-label="The comment Vesper keeps on a pull request">
+				<div class="comment-head">
+					<span class="avatar"><Star size={14} fill="var(--gold)" /></span>
+					<b>vesper-preview</b><span class="bot">bot</span><span class="when">commented · edited 2 minutes ago</span>
+				</div>
+				<div class="comment-body">
+					<div class="flip">
+						<div class="was" style="--from: 46%; --to: 50%">
+							<span class="comment-title">Your preview is starting</span><span class="pill pill-starting">Starting 0/3</span>
+						</div>
+						<div class="now" style="--from: 48%; --to: 52%">
+							<span class="comment-title">Your preview is ready</span><span class="pill pill-ready-paper">Ready 3/3</span>
+						</div>
+					</div>
+					<dl class="facts">
+						<dt>URL</dt><dd><span class="url">vesper-demo-pr-42-demo-3f9c.preview.dev</span></dd>
+						<dt>Commit</dt><dd><code>1a2b3c4</code></dd>
+						<dt>Expires</dt><dd>in 23 hours, reset by each commit</dd>
+					</dl>
+					<ul class="services">
+						{
+							services.map((name, i) => (
+								<li>
+									<span class="svc-name">{name}</span>
+									<span class="flip">
+										<span class="was starting" style={`--from: ${30 + i * 5}%; --to: ${34 + i * 5}%`}>◌ Starting</span>
+										<span class="now ready" style={`--from: ${30 + i * 5}%; --to: ${34 + i * 5}%`}>● Ready</span>
+									</span>
+								</li>
+							))
+						}
+					</ul>
+				</div>
+			</figure>
+		</div>
+	</section>
+
+	<section class="band night" aria-labelledby="lifecycle">
+		<div class="wrap stack life">
+			<div class="rv head-text">
+				<span class="label gold">03 · Lifecycle</span>
+				<h2 id="lifecycle">Every preview rises, shines, <span class="mute">and sets on time.</span></h2>
+			</div>
+			<div class="timeline">
+				<div class="horizon" aria-hidden="true">
+					<span class="line"></span>
+					<Star class="traveller" size={18} fill="var(--gold)" />
+				</div>
+				<ol class="phases">
+					{
+						phases.map((p) => (
+							<li>
+								<span class={p.pill ? `pill ${p.pill}` : 'pill pill-gone'}>{p.phase}</span>
+								<h3>{p.title}</h3>
+								<p>{p.text}</p>
+							</li>
+						))
+					}
+				</ol>
+			</div>
+			<pre class="terminal"><code>$ vesperctl list -A
+NAMESPACE   NAME                PHASE     READY  AGE
+demo        vesper-demo-pr-42   <span class="t-ready">Ready</span>     3/3    2h
+demo        vesper-demo-pr-39   <span class="t-pending">Pending</span>   0/3    40s
+demo        vesper-demo-pr-31   <span class="t-expired">Expired</span>   0/3    2d</code></pre>
+		</div>
+	</section>
+
+	<section class="band paper" aria-labelledby="gitops">
+		<div class="wrap stack">
+			<div class="rv head">
+				<div class="head-text">
+					<span class="label violet">With Argo CD and Flux</span>
+					<h2 id="gitops">Keep your GitOps. <span class="mute">Let it install Vesper.</span></h2>
+				</div>
+				<a class="more" href="/compare/argo-cd-and-flux/">Read the full comparison →</a>
+			</div>
+			<div class="rv table-box">
+				<table>
+					<thead>
+						<tr><th><span class="sr">Question</span></th><th>Vesper</th><th>ApplicationSet or Flux, by default</th></tr>
+					</thead>
+					<tbody>
+						{
+							compare.map(([q, vesper, others]) => (
+								<tr>
+									<th scope="row">{q}</th>
+									<td>{vesper}</td>
+									<td class="other">{others}</td>
+								</tr>
+							))
+						}
+					</tbody>
+				</table>
+			</div>
+			<p class="rv aside">
+				Flux or Argo CD install and upgrade Vesper, and Renovate bumps its version: <a href="/guides/gitops/">the GitOps guide</a>.
+			</p>
+		</div>
+	</section>
+
+	<section class="band night try" aria-labelledby="try">
+		<div class="wrap try-grid">
+			<div class="rv try-text">
+				<h2 id="try">Try it tonight, <span class="mute">on a laptop.</span></h2>
+				<p>A kind cluster, one manifest, one preview. About ten minutes.</p>
+				<div class="buttons">
+					<a class="btn btn-gold" href="/get-started/quickstart/">Open the quickstart</a>
+					<a class="btn btn-line" href="https://github.com/eventide-oss/vesper">Star on GitHub</a>
+				</div>
+			</div>
+			<pre class="rv terminal"><code><span class="t-comment"># a cluster and the operator</span>
+$ kind create cluster --name vesper
+$ kubectl apply -f \
+    https://github.com/eventide-oss/vesper/releases/latest/download/install.yaml
+<span class="t-comment"># your first preview, with vesperctl</span>
+$ vesperctl create demo --port 8080 --ttl 1h \
+    --image nginxinc/nginx-unprivileged:1.27-alpine
+$ vesperctl get demo
+Phase:   <span class="t-ready">Ready</span></code></pre>
+		</div>
+	</section>
+</Site>
+
+<script>
+	// The accordion of the guarantees: one open at a time, and the plan
+	// lights the paths that the open guarantee closes.
+	const iso = document.querySelector<HTMLElement>('.iso');
+	const toggles = [...document.querySelectorAll<HTMLButtonElement>('.acc button')];
+	for (const button of toggles) {
+		button.addEventListener('click', () => {
+			const opening = button.getAttribute('aria-expanded') !== 'true';
+			for (const other of toggles) {
+				other.setAttribute('aria-expanded', String(opening && other === button));
+				document.getElementById(other.getAttribute('aria-controls')!)!.hidden = !(opening && other === button);
+			}
+			if (iso) iso.dataset.open = opening ? button.dataset.index : '';
+		});
+	}
+
+	// Without scroll-driven animations, sections still come in once, when
+	// they first show.
+	if (!CSS.supports('animation-timeline: view()') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		document.documentElement.classList.add('no-sda');
+		const io = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					entry.target.classList.add('is-in');
+					io.unobserve(entry.target);
+				}
+			},
+			{ rootMargin: '0px 0px -10% 0px' },
+		);
+		for (const el of document.querySelectorAll('.rv')) io.observe(el);
+	}
+</script>
+
+<style>
+	h1,
+	h2 {
+		margin: 0;
+		font-weight: 400;
+		letter-spacing: -0.035em;
+	}
+	h2 {
+		font-size: clamp(2.25rem, 4.4vw, 3.5rem);
+		line-height: 1.04;
+	}
+	.gold {
+		color: var(--gold);
+	}
+	.violet {
+		color: var(--violet);
+	}
+	.night .mute,
+	.hero .mute {
+		color: var(--night-mute);
+	}
+	.paper .mute {
+		color: var(--paper-mute);
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.night .btn-line,
+	.hero .btn-line {
+		color: var(--cream);
+	}
+	.paper .btn-line {
+		border-color: var(--ink);
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	/* Hero: the night sky, with a domed bottom. */
+	.hero {
+		background: var(--night);
+		color: var(--cream);
+		padding: 7rem var(--gutter) 2.75rem;
+		border-radius: 0 0 50% 50% / 0 0 4.5rem 4.5rem;
+		overflow: hidden;
+	}
+	.hero-grid {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 2.5rem 4rem;
+	}
+	.hero-title {
+		flex: 999 1 35rem;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+	}
+	h1 {
+		font-size: clamp(3rem, 7vw, 5.75rem);
+		line-height: 0.98;
+		letter-spacing: -0.04em;
+	}
+	.hero-side {
+		flex: 1 1 21rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+		padding-bottom: 0.625rem;
+	}
+	.lead {
+		margin: 0;
+		font-size: 1.25rem;
+		line-height: 1.5;
+		color: var(--cream-2);
+	}
+	.proofs {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem 2rem;
+		margin-top: 1.25rem;
+		padding: 0;
+		list-style: none;
+		font-family: var(--mono);
+		font-size: 0.75rem;
+		color: var(--haze-2);
+	}
+
+	/* Bands: paper for the story, night for the proofs. */
+	.band {
+		padding: 8rem var(--gutter);
+	}
+	.night {
+		background: var(--night);
+		color: var(--cream);
+		border-radius: var(--radius-band);
+		margin: 0 0.75rem;
+		padding-block: 7rem;
+	}
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: 3.5rem;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: flex-end;
+		gap: 1.5rem;
+	}
+	.head-text {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		max-width: 46rem;
+	}
+	.more {
+		padding: 0.5rem 0;
+		border-bottom: 1px solid currentColor;
+		font-weight: 500;
+	}
+
+	/* The problem. */
+	.problem {
+		padding-top: 9rem;
+	}
+	.problem-grid {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2rem 4rem;
+	}
+	.tag {
+		height: fit-content;
+		padding: 0.375rem 0.75rem;
+		border: 1px solid var(--ink);
+		border-radius: 6px;
+	}
+	.problem-text {
+		flex: 999 1 40rem;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2.5rem;
+	}
+	.statement {
+		margin: 0;
+		font-size: clamp(1.875rem, 3.6vw, 3rem);
+		line-height: 1.12;
+		letter-spacing: -0.03em;
+	}
+	.columns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2rem;
+	}
+	.columns p {
+		flex: 1 1 17.5rem;
+		margin: 0;
+		color: var(--ink-2);
+	}
+
+	/* Isolation: the accordion drives the plan. */
+	.iso {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2rem;
+	}
+	.accordion {
+		flex: 1 1 24rem;
+		min-width: 0;
+		border-top: 1px solid var(--night-line);
+	}
+	.acc {
+		border-bottom: 1px solid var(--night-line);
+	}
+	.acc h3 {
+		margin: 0;
+		font-weight: 500;
+	}
+	.acc button {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
+		width: 100%;
+		padding: 1.5rem 0.5rem;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: 1.375rem;
+		letter-spacing: -0.01em;
+		text-align: left;
+		cursor: pointer;
+	}
+	.acc button[aria-expanded='true'] {
+		color: var(--gold);
+	}
+	.sign::before {
+		content: '+';
+		font-family: var(--mono);
+		font-size: 0.875rem;
+	}
+	[aria-expanded='true'] .sign::before {
+		content: '−';
+	}
+	.acc p {
+		margin: 0;
+		padding: 0 0.5rem 1.5rem;
+		color: var(--cream-2);
+	}
+	.plan {
+		flex: 1.4 1 32rem;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1.5rem;
+		padding: 1.75rem;
+		border-radius: 20px;
+		background: var(--night-2);
+		view-timeline-name: --iso;
+	}
+	.ns {
+		flex: 1 1 16rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.625rem;
+		padding: 1.125rem;
+		border: 1.5px dashed var(--violet-line);
+		border-radius: var(--radius-panel);
+	}
+	.ns-name,
+	.ns-meta {
+		font-family: var(--mono);
+		font-size: 0.75rem;
+		color: var(--violet-soft);
+		overflow-wrap: anywhere;
+	}
+	.ns-meta {
+		margin-bottom: 0.5rem;
+		opacity: 0.6;
+		transition: opacity 0.3s;
+	}
+	.iso[data-open='0'] .ns-meta {
+		opacity: 1;
+	}
+	.svc {
+		display: flex;
+		justify-content: space-between;
+		padding: 0.75rem;
+		border: 1px solid var(--ink-3);
+		border-radius: 12px;
+		font-weight: 500;
+	}
+	.svc small {
+		font-family: var(--mono);
+		font-size: 0.6875rem;
+		font-weight: 400;
+		color: var(--haze);
+	}
+	.svc-exposed {
+		border: 1.5px solid var(--gold);
+	}
+	.svc-exposed small {
+		color: var(--gold);
+	}
+	.paths {
+		flex: 1 1 13.75rem;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 1.125rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.paths li {
+		opacity: 0.35;
+		transition: opacity 0.3s;
+	}
+	.iso[data-open='0'] [data-group='0'],
+	.iso[data-open='1'] [data-group='1'],
+	.iso[data-open='2'] [data-group='2'] {
+		opacity: 1;
+	}
+	.drawn {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.cut {
+		flex: none;
+		width: 1.5rem;
+		height: 1.5px;
+		background: var(--dusk);
+	}
+	.path-label {
+		display: block;
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+		color: var(--dusk);
+	}
+	.path-note {
+		display: block;
+		font-size: 0.8125rem;
+		color: var(--haze-2);
+	}
+
+	/* Pull requests: the comment Vesper keeps up to date. */
+	.pr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 3rem 4rem;
+	}
+	.pr-text {
+		flex: 1 1 25rem;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+	}
+	.steps {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		counter-reset: step;
+	}
+	.steps li {
+		display: grid;
+		grid-template-columns: 3rem minmax(0, 1fr);
+		padding: 1.125rem 0;
+		border-top: 1px solid var(--paper-line);
+		color: var(--ink-2);
+		font-size: 1rem;
+		counter-increment: step;
+	}
+	.steps li:last-child {
+		border-bottom: 1px solid var(--paper-line);
+	}
+	.steps li::before {
+		content: counter(step);
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+		color: var(--violet);
+	}
+	.steps b {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.comment {
+		flex: 1.2 1 30rem;
+		min-width: 0;
+		margin: 0;
+		background: var(--white);
+		border: 1px solid var(--paper-line);
+		border-radius: 20px;
+		overflow: hidden;
+		view-timeline-name: --pr;
+	}
+	.comment-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.625rem;
+		padding: 0.875rem 1.25rem;
+		background: var(--paper);
+		border-bottom: 1px solid var(--paper-line);
+		font-size: 0.875rem;
+	}
+	.avatar {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: 6px;
+		background: var(--night);
+	}
+	.bot {
+		padding: 0 0.375rem;
+		border: 1px solid #c9c0ae;
+		border-radius: 999px;
+		font-family: var(--mono);
+		font-size: 0.6875rem;
+		color: var(--ink-3);
+	}
+	.when {
+		color: var(--ink-3);
+	}
+	.comment-body {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		padding: 1.5rem;
+	}
+	.flip {
+		display: grid;
+	}
+	.flip > * {
+		grid-area: 1 / 1;
+	}
+	.flip > div {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.625rem;
+	}
+	.comment-title {
+		font-size: 1.375rem;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+	}
+	.pill-starting {
+		border-color: var(--violet);
+		color: var(--violet);
+	}
+	.pill-ready-paper {
+		border-color: #8a6a10;
+		color: var(--gold-ink);
+		background: var(--cream);
+	}
+	.facts {
+		display: grid;
+		grid-template-columns: 6rem minmax(0, 1fr);
+		row-gap: 0.5rem;
+		margin: 0;
+		font-size: 0.875rem;
+	}
+	.facts dt {
+		color: var(--ink-3);
+	}
+	.facts dd {
+		margin: 0;
+	}
+	.url {
+		color: var(--violet);
+		text-decoration: underline;
+		overflow-wrap: anywhere;
+	}
+	code {
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+	}
+	.services {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0.875rem 0 0;
+		border-top: 1px solid #efe8da;
+		list-style: none;
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+	}
+	.services li {
+		display: grid;
+		grid-template-columns: 6rem 1fr;
+	}
+	.svc-name {
+		color: var(--ink-3);
+	}
+	.starting {
+		color: var(--violet);
+	}
+	.ready {
+		color: var(--gold-ink);
+	}
+	.was {
+		opacity: 0;
+	}
+
+	/* Lifecycle: the horizon is the timeline. */
+	.timeline {
+		display: flex;
+		flex-direction: column;
+	}
+	.horizon {
+		position: relative;
+		height: 1.125rem;
+	}
+	.line {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 8.5px;
+		height: 1px;
+		background: var(--gold);
+	}
+	.traveller {
+		position: absolute;
+		top: 0;
+		left: 30%;
+	}
+	.phases {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.phases li {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.625rem;
+		padding: 1.5rem 1.5rem 0 0;
+	}
+	.phases h3 {
+		margin: 0;
+		font-size: 1.125rem;
+		font-weight: 500;
+	}
+	.phases p {
+		margin: 0;
+		font-size: 0.9375rem;
+		color: var(--haze);
+	}
+	.pill-gone {
+		border-color: var(--ink-3);
+		color: var(--haze-2);
+	}
+	.terminal {
+		margin: 0;
+		padding: 1.25rem 1.5rem;
+		border-radius: var(--radius-panel);
+		background: var(--night-2);
+		color: var(--cream-2);
+		font-size: 0.8125rem;
+		line-height: 1.9;
+		overflow-x: auto;
+	}
+	.t-ready {
+		color: var(--gold);
+	}
+	.t-pending {
+		color: var(--violet-soft);
+	}
+	.t-expired {
+		color: var(--dusk);
+	}
+	.t-comment {
+		color: var(--haze-2);
+	}
+
+	/* With Argo CD and Flux. */
+	.table-box {
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		min-width: 36rem;
+		border-collapse: collapse;
+		border-top: 1px solid var(--ink);
+	}
+	th,
+	td {
+		padding: 1.25rem 1.5rem 1.25rem 0;
+		border-bottom: 1px solid var(--paper-line);
+		text-align: left;
+		vertical-align: top;
+		font-size: 1rem;
+	}
+	thead th {
+		padding-block: 0.875rem;
+		font-family: var(--mono);
+		font-size: 0.75rem;
+		font-weight: 400;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+	}
+	tbody th {
+		font-weight: 500;
+	}
+	.other {
+		color: var(--ink-3);
+	}
+	.aside {
+		margin: 0;
+		color: var(--ink-2);
+	}
+	.aside a {
+		color: var(--violet);
+		text-decoration: underline;
+	}
+
+	/* Try it: the last night band runs into the footer. */
+	.try {
+		border-radius: var(--radius-band) var(--radius-band) 0 0;
+		padding-bottom: 3rem;
+		margin-top: 0;
+	}
+	.try-grid {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2.5rem 4rem;
+	}
+	.try-text {
+		flex: 1 1 22.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+	.try-text p {
+		margin: 0;
+		font-size: 1.125rem;
+		color: var(--cream-2);
+	}
+	.try .terminal {
+		flex: 1.3 1 30rem;
+		min-width: 0;
+	}
+
+	@media (max-width: 47.99rem) {
+		.hero {
+			padding-top: 4rem;
+		}
+		.phases {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			row-gap: 1.5rem;
+		}
+		.band {
+			padding-block: 5rem;
+		}
+	}
+
+	/* Motion. Scroll-driven where the browser has it; the page is complete
+	   without it. */
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(16px);
+		}
+	}
+	@keyframes slide {
+		from {
+			opacity: 0;
+			transform: translateX(-16px);
+		}
+	}
+	@keyframes fade-out {
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes draw {
+		from {
+			transform: scaleX(0);
+		}
+	}
+	@keyframes travel {
+		from {
+			left: 0%;
+		}
+		to {
+			left: calc(100% - 18px);
+		}
+	}
+	@supports (animation-timeline: view()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.rv {
+				animation: rise linear both;
+				animation-timeline: view();
+				animation-range: entry 0% entry 70%;
+			}
+			.drawn {
+				animation: slide linear both;
+				animation-timeline: --iso;
+				animation-range: cover var(--from) cover var(--to);
+			}
+			.was {
+				opacity: 1;
+				animation: fade-out linear both;
+				animation-timeline: --pr;
+				animation-range: cover var(--from) cover var(--to);
+			}
+			.now {
+				animation: fade-in linear both;
+				animation-timeline: --pr;
+				animation-range: cover var(--from) cover var(--to);
+			}
+			.life {
+				view-timeline-name: --life;
+			}
+			.line {
+				transform-origin: left;
+				animation: draw linear both;
+				animation-timeline: --life;
+				animation-range: cover 15% cover 40%;
+			}
+			.traveller {
+				animation: travel linear both;
+				animation-timeline: --life;
+				animation-range: cover 28% cover 62%;
+			}
+		}
+	}
+	:global(.no-sda) .rv {
+		opacity: 0;
+		transform: translateY(16px);
+		transition:
+			opacity 0.6s ease-out,
+			transform 0.6s ease-out;
+	}
+	:global(.no-sda) .rv:global(.is-in) {
+		opacity: 1;
+		transform: none;
+	}
+</style>
