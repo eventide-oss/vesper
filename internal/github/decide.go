@@ -269,6 +269,9 @@ func desired(source *vesperv1alpha1.PreviewSource, pr PullRequest,
 			Replicas:   d.Replicas,
 			TTL:        ttl.DeepCopy(),
 			Env:        append([]vesperv1alpha1.EnvVar(nil), d.Env...),
+			// Only the names: the operator generates each value once per
+			// preview and keeps it across the commits of the pull request.
+			GeneratedSecrets: append([]string(nil), d.GeneratedSecrets...),
 		},
 	}
 }

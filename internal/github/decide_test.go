@@ -283,6 +283,66 @@ func TestDecideComponents(t *testing.T) {
 	}
 }
 
+// TestDecideGeneratedSecrets copies the generated secrets of a source, and
+// the env that reads them, into its preview, and keeps them on a new commit.
+func TestDecideGeneratedSecrets(t *testing.T) {
+	source := stackSource()
+	d := &source.Spec.Defaults
+	d.GeneratedSecrets = []string{"postgres-password"}
+	fromSecret := func(name string) []vesperv1alpha1.EnvVar {
+		return []vesperv1alpha1.EnvVar{{Name: name,
+			ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "postgres-password"}}}
+	}
+	d.Components[1].Env = fromSecret("DB_PASSWORD")
+	d.Components[2].Env = fromSecret("POSTGRES_PASSWORD")
+	pr := PullRequest{Number: 42, Open: true, HeadSHA: sha1}
+
+	got := Decide(source, pr, Approval{}, true, nil, decideNow)
+	if got.Action != ActionApply {
+		t.Fatalf("action = %s (%s), want Apply", got.Action, got.Reason)
+	}
+	spec := got.Preview.Spec
+	if !equality.Semantic.DeepEqual(spec.GeneratedSecrets, []string{"postgres-password"}) {
+		t.Errorf("generatedSecrets = %v, want [postgres-password]", spec.GeneratedSecrets)
+	}
+	if !equality.Semantic.DeepEqual(spec.Components[1].Env, fromSecret("DB_PASSWORD")) ||
+		!equality.Semantic.DeepEqual(spec.Components[2].Env, fromSecret("POSTGRES_PASSWORD")) {
+		t.Errorf("env = %+v and %+v, want valueFrom postgres-password",
+			spec.Components[1].Env, spec.Components[2].Env)
+	}
+	// The preview does not share the slices of its source.
+	d.GeneratedSecrets[0] = "changed"
+	d.Components[1].Env[0].ValueFrom.GeneratedSecret = "changed"
+	if spec.GeneratedSecrets[0] != "postgres-password" ||
+		spec.Components[1].Env[0].ValueFrom.GeneratedSecret != "postgres-password" {
+		t.Error("the preview shares generatedSecrets or env with its source")
+	}
+
+	// A new commit keeps the same secrets and references: the operator
+	// generates the values once per preview.
+	source = stackSource()
+	source.Spec.Defaults.GeneratedSecrets = []string{"postgres-password"}
+	source.Spec.Defaults.Components[1].Env = fromSecret("DB_PASSWORD")
+	source.Spec.Defaults.Components[2].Env = fromSecret("POSTGRES_PASSWORD")
+	current := got.Preview
+	current.CreationTimestamp = metav1.NewTime(decideNow.Add(-time.Hour))
+	next := pr
+	next.HeadSHA = sha2
+	moved := Decide(source, next, Approval{}, true, current, decideNow)
+	if moved.Action != ActionApply {
+		t.Fatalf("new commit: action = %s (%s), want Apply", moved.Action, moved.Reason)
+	}
+	if !equality.Semantic.DeepEqual(moved.Preview.Spec.GeneratedSecrets, current.Spec.GeneratedSecrets) {
+		t.Errorf("new commit: generatedSecrets = %v, want %v",
+			moved.Preview.Spec.GeneratedSecrets, current.Spec.GeneratedSecrets)
+	}
+	for i, c := range moved.Preview.Spec.Components {
+		if !equality.Semantic.DeepEqual(c.Env, current.Spec.Components[i].Env) {
+			t.Errorf("new commit: component %s env = %+v, want %+v", c.Name, c.Env, current.Spec.Components[i].Env)
+		}
+	}
+}
+
 func TestRenderImage(t *testing.T) {
 	for template, want := range map[string]string{
 		"ghcr.io/acme/app:pr-{{number}}-{{sha}}":  "ghcr.io/acme/app:pr-7-" + sha1,
