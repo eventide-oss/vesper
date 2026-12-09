@@ -48,6 +48,8 @@ type statusUpdate struct {
 	ready       condition
 	// available is the Available condition; nil leaves it as it is.
 	available *condition
+	// components is the state of each component; nil leaves it as it is.
+	components []vesperv1alpha1.ComponentStatus
 }
 
 // availableCondition reads the Available condition of a preview, and its
@@ -103,6 +105,9 @@ func (r *PreviewEnvironmentReconciler) setStatus(
 	preview.Status.ExpiresAt = &metav1.Time{Time: u.expiresAt}
 	preview.Status.Phase = u.phase
 	preview.Status.ObservedGeneration = preview.Generation
+	if u.components != nil {
+		preview.Status.Components = u.components
+	}
 
 	expired := condition{metav1.ConditionFalse, vesperv1alpha1.ReasonTTLNotReached,
 		"the preview expires at " + u.expiresAt.UTC().Format(time.RFC3339)}

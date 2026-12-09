@@ -94,7 +94,7 @@ spec:
                           description: |-
                             env sets environment variables in the container of the component.
                             Their values are readable by anyone who can read this source: no
-                            secrets.
+                            secrets. valueFrom is not supported here.
                           items:
                             description: EnvVar is an environment variable set in
                               the preview's container.
@@ -109,14 +109,36 @@ spec:
                                 description: value of the variable. Empty by default.
                                 maxLength: 4096
                                 type: string
+                              valueFrom:
+                                description: |-
+                                  valueFrom takes the value from a secret the operator generates for the
+                                  preview, instead of value.
+                                properties:
+                                  generatedSecret:
+                                    description: |-
+                                      generatedSecret is the name of an entry of spec.generatedSecrets: the
+                                      variable holds its value.
+                                    maxLength: 253
+                                    minLength: 1
+                                    pattern: ^[-._a-zA-Z0-9]+$
+                                    type: string
+                                required:
+                                - generatedSecret
+                                type: object
                             required:
                             - name
                             type: object
+                            x-kubernetes-validations:
+                            - message: set value or valueFrom, not both
+                              rule: '!(has(self.value) && has(self.valueFrom))'
                           maxItems: 64
                           type: array
                           x-kubernetes-list-map-keys:
                           - name
                           x-kubernetes-list-type: map
+                          x-kubernetes-validations:
+                          - message: valueFrom is not supported in the env of a source
+                            rule: self.all(e, !has(e.valueFrom))
                         expose:
                           description: |-
                             expose gives this component the URL of the preview. Exactly one
@@ -228,7 +250,8 @@ spec:
                   env:
                     description: |-
                       env are environment variables given to each preview. Their values are
-                      readable by anyone who can read this source: no secrets.
+                      readable by anyone who can read this source: no secrets. valueFrom is
+                      not supported here.
                     items:
                       description: EnvVar is an environment variable set in the preview's
                         container.
@@ -243,14 +266,36 @@ spec:
                           description: value of the variable. Empty by default.
                           maxLength: 4096
                           type: string
+                        valueFrom:
+                          description: |-
+                            valueFrom takes the value from a secret the operator generates for the
+                            preview, instead of value.
+                          properties:
+                            generatedSecret:
+                              description: |-
+                                generatedSecret is the name of an entry of spec.generatedSecrets: the
+                                variable holds its value.
+                              maxLength: 253
+                              minLength: 1
+                              pattern: ^[-._a-zA-Z0-9]+$
+                              type: string
+                          required:
+                          - generatedSecret
+                          type: object
                       required:
                       - name
                       type: object
+                      x-kubernetes-validations:
+                      - message: set value or valueFrom, not both
+                        rule: '!(has(self.value) && has(self.valueFrom))'
                     maxItems: 64
                     type: array
                     x-kubernetes-list-map-keys:
                     - name
                     x-kubernetes-list-type: map
+                    x-kubernetes-validations:
+                    - message: valueFrom is not supported in the env of a source
+                      rule: self.all(e, !has(e.valueFrom))
                   port:
                     default: 8080
                     description: port is the port the application listens on, inside

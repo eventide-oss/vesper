@@ -32,10 +32,29 @@ _Appears in:_
 | `image` _string_ | image is the container image of the component, pinned with a tag other<br />than "latest" or with a digest, as spec.image. |  | MaxLength: 512 <br />MinLength: 1 <br />Required: \{\} <br /> |
 | `port` _integer_ | port is the port the component listens on. Defaults to 8080. | 8080 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `replicas` _integer_ | replicas is the number of pods of the component. Defaults to 1, at<br />most 5. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
-| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container of the component.<br />Names are unique. Values are stored in plain text in the object: do not<br />put secrets here. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
+| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container of the component.<br />Names are unique. Values are stored in plain text in the object: do not<br />put secrets here; take them from spec.generatedSecrets with valueFrom. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
 | `expose` _boolean_ | expose gives this component the URL of the preview. Exactly one<br />component of a preview is exposed; the others are only reachable<br />inside it. |  | Optional: \{\} <br /> |
 | `runAsUser` _integer_ | runAsUser is the user ID the container of the component runs as, for<br />an image that starts as root by default, such as the official postgres<br />image (999). The preview namespace refuses root, so it is at least 1.<br />Unset, the user of the image applies. |  | Maximum: 2.147483647e+09 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `volumes` _[Volume](#volume) array_ | volumes are directories the component can write to, such as the data<br />of a database. Each one is empty when the pod starts and is deleted<br />with the pod: its data does not survive a new pod. Paths are unique.<br />The operator bounds the sum of their sizes for the whole preview. |  | MaxItems: 5 <br />Optional: \{\} <br /> |
+
+
+#### ComponentStatus
+
+
+
+ComponentStatus is the state of one component of a preview.
+
+
+
+_Appears in:_
+- [PreviewEnvironmentStatus](#previewenvironmentstatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | name of the component. |  | MaxLength: 63 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `ready` _boolean_ | ready is true when the Deployment of the component is available. |  | Required: \{\} <br /> |
+| `reason` _string_ | reason says, in one word, why the component is not ready, such as<br />Provisioning, ImagePullFailed, CrashLooping or RolloutStuck. Empty when<br />it is ready. |  | MaxLength: 1024 <br />Optional: \{\} <br /> |
+| `message` _string_ | message explains reason. Empty when the component is ready. |  | MaxLength: 32768 <br />Optional: \{\} <br /> |
 
 
 #### ComponentTemplate
@@ -58,7 +77,7 @@ _Appears in:_
 | `image` _string_ | image is the image of the component, as a template: \{\{number\}\} is<br />replaced by the number of the pull request, and \{\{sha\}\} by its head<br />commit, for example ghcr.io/acme/api:pr-\{\{number\}\}-\{\{sha\}\}. Without<br />\{\{sha\}\}, it is a fixed image such as postgres:17.2. It must give a<br />valid image reference pinned with a tag other than latest. |  | MaxLength: 512 <br />MinLength: 1 <br />Required: \{\} <br /> |
 | `port` _integer_ | port is the port the component listens on. Defaults to 8080. | 8080 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `replicas` _integer_ | replicas is the number of pods of the component. Defaults to 1, at<br />most 5. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
-| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container of the component.<br />Their values are readable by anyone who can read this source: no<br />secrets. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
+| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container of the component.<br />Their values are readable by anyone who can read this source: no<br />secrets. valueFrom is not supported here. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
 | `expose` _boolean_ | expose gives this component the URL of the preview. Exactly one<br />component is exposed. |  | Optional: \{\} <br /> |
 | `runAsUser` _integer_ | runAsUser is the user ID the container of the component runs as, as<br />in a PreviewEnvironment. |  | Maximum: 2.147483647e+09 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `volumes` _[Volume](#volume) array_ | volumes are empty directories the component can write to, as in a<br />PreviewEnvironment. |  | MaxItems: 5 <br />Optional: \{\} <br /> |
@@ -82,6 +101,23 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `name` _string_ | name of the variable, for example LOG_LEVEL. |  | MaxLength: 256 <br />MinLength: 1 <br />Pattern: `^[A-Za-z_][A-Za-z0-9_]*$` <br />Required: \{\} <br /> |
 | `value` _string_ | value of the variable. Empty by default. |  | MaxLength: 4096 <br />Optional: \{\} <br /> |
+| `valueFrom` _[EnvVarSource](#envvarsource)_ | valueFrom takes the value from a secret the operator generates for the<br />preview, instead of value. |  | Optional: \{\} <br /> |
+
+
+#### EnvVarSource
+
+
+
+EnvVarSource is where the value of an environment variable comes from.
+
+
+
+_Appears in:_
+- [EnvVar](#envvar)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `generatedSecret` _string_ | generatedSecret is the name of an entry of spec.generatedSecrets: the<br />variable holds its value. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[-._a-zA-Z0-9]+$` <br />Required: \{\} <br /> |
 
 
 #### ForkPolicy
@@ -141,7 +177,7 @@ _Appears in:_
 | `port` _integer_ | port is the port the application listens on, inside its container. | 8080 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `replicas` _integer_ | replicas is the number of pods of each preview. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `ttl` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta)_ | ttl is how long a preview lives after the last commit of its pull<br />request, from 1m to 168h. | 24h | Type: string <br />Optional: \{\} <br /> |
-| `env` _[EnvVar](#envvar) array_ | env are environment variables given to each preview. Their values are<br />readable by anyone who can read this source: no secrets. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
+| `env` _[EnvVar](#envvar) array_ | env are environment variables given to each preview. Their values are<br />readable by anyone who can read this source: no secrets. valueFrom is<br />not supported here. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
 
 
 #### PreviewEnvironment
@@ -184,7 +220,8 @@ _Appears in:_
 | `port` _integer_ | port is the port the container listens on. Defaults to 8080. | 8080 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `replicas` _integer_ | replicas is the number of pods to run. Defaults to 1, at most 5. | 1 | Maximum: 5 <br />Minimum: 1 <br />Optional: \{\} <br /> |
 | `ttl` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta)_ | ttl is how long the preview lives after its creation, as a duration such<br />as "24h" or "90m", between 1m and 168h (7 days). Defaults to 24h. When it<br />has passed, the preview is deleted. Raise it to extend the preview: the<br />total lifetime stays within 168h. | 24h | Type: string <br />Optional: \{\} <br /> |
-| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container. Names are unique.<br />Values are stored in plain text in the object: do not put secrets here. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
+| `env` _[EnvVar](#envvar) array_ | env sets environment variables in the container. Names are unique.<br />Values are stored in plain text in the object: do not put secrets here;<br />take them from generatedSecrets with valueFrom. |  | MaxItems: 64 <br />Optional: \{\} <br /> |
+| `generatedSecrets` _string array_ | generatedSecrets names secret values, such as a database password,<br />that the operator generates for the preview: 32 random letters and<br />digits each, created once and kept in the Secret generated-secrets of<br />the preview namespace until the preview is deleted. An environment<br />variable reads one with valueFrom.generatedSecret. No value is ever<br />written in the spec. Names are unique keys of a Secret, such as<br />postgres-password; at most 16. |  | MaxItems: 16 <br />items:MaxLength: 253 <br />items:MinLength: 1 <br />items:Pattern: `^[-._a-zA-Z0-9]+$` <br />items:XValidation: \{self != '.' && self != '..' a generated secret cannot be named . or ..    <nil>\} <br />Optional: \{\} <br /> |
 
 
 #### PreviewEnvironmentStatus
@@ -208,6 +245,7 @@ _Appears in:_
 | `expiresAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | expiresAt is when the preview will be deleted: its creation time plus<br />its ttl. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | observedGeneration is the metadata.generation of the spec this status<br />reflects. When it is lower than metadata.generation, the operator has<br />not processed the latest change yet. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | conditions describe the state of the preview in detail: "Ready" sums<br />it up, "Available" says whether its application runs, and "Expired"<br />whether its ttl has passed. Each condition has a status (True, False or<br />Unknown), a machine-readable reason and a human-readable message. |  | Optional: \{\} <br /> |
+| `components` _[ComponentStatus](#componentstatus) array_ | components is the state of each component of the preview, in spec<br />order. A preview that gives image has one component, app. |  | MaxItems: 10 <br />Optional: \{\} <br /> |
 
 
 #### PreviewSource

@@ -139,11 +139,13 @@ type PreviewDefaults struct {
 	TTL *metav1.Duration `json:"ttl,omitempty"`
 
 	// env are environment variables given to each preview. Their values are
-	// readable by anyone who can read this source: no secrets.
+	// readable by anyone who can read this source: no secrets. valueFrom is
+	// not supported here.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=64
+	// +kubebuilder:validation:XValidation:rule="self.all(e, !has(e.valueFrom))",message="valueFrom is not supported in the env of a source"
 	Env []EnvVar `json:"env,omitempty"`
 }
 
@@ -189,11 +191,12 @@ type ComponentTemplate struct {
 
 	// env sets environment variables in the container of the component.
 	// Their values are readable by anyone who can read this source: no
-	// secrets.
+	// secrets. valueFrom is not supported here.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=64
+	// +kubebuilder:validation:XValidation:rule="self.all(e, !has(e.valueFrom))",message="valueFrom is not supported in the env of a source"
 	Env []EnvVar `json:"env,omitempty"`
 
 	// expose gives this component the URL of the preview. Exactly one

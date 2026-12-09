@@ -192,6 +192,10 @@ func TestEnvtestPreviewSourceValidation(t *testing.T) {
 		{"components with a default env", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
 			s.Defaults.Env = []vesperv1alpha1.EnvVar{{Name: "APP_ENV"}}
 		}), "in each component"},
+		{"component env from a generated secret", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[1].Env = []vesperv1alpha1.EnvVar{{Name: "DB_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "postgres-password"}}}
+		}), "valueFrom is not supported"},
 		{"name over 40 characters", strings.Repeat("a", 41), nil, "at most 40"},
 		{"name with a dot", "acme.app", nil, "at most 40"},
 	}

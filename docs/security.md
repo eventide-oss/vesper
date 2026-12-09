@@ -18,7 +18,7 @@ that also runs sensitive workloads.
 | The code of a pull request | everything inside the containers of its preview | reaching other previews, the API server, the nodes, the services of the cluster; running as root or with privileges; using more than its share of the cluster; staying after its TTL |
 | A user who creates previews | the spec of a `PreviewEnvironment`: image, port, replicas, env, TTL | running unpinned images, unbounded previews, or objects outside the preview namespace; taking over a namespace or an object Vesper did not create |
 | Someone on the Internet | requests to the public address of previews | reaching anything but the application of a preview through the ingress controller |
-| The operator, if compromised | its own rights | as little as possible: no access to Secrets, no pod creation, no write outside what previews need |
+| The operator, if compromised | its own rights | as little as possible: no listing or watching of Secrets, no pod creation, no write outside what previews need |
 
 ## Guarantees
 
@@ -140,9 +140,9 @@ namespace and everything in it, through a finalizer.
 
 ### The operator has narrow rights
 
-The ClusterRole of the operator lists only what the code uses. It cannot read
-Secrets or ConfigMaps, nor create pods; it reads nodes and EndpointSlices
-without writing them. Its own pod meets the `restricted` standard, with a
+The ClusterRole of the operator lists only what the code uses. It cannot list
+or watch Secrets, nor read ConfigMaps, nor create pods; it reads nodes and
+EndpointSlices without writing them. Its own pod meets the `restricted` standard, with a
 read-only root filesystem, in a namespace that enforces it.
 
 - Code: the `+kubebuilder:rbac` markers in
@@ -157,13 +157,43 @@ read-only root filesystem, in a namespace that enforces it.
 
 With `--preview-tls`, previews are served over HTTPS with the default
 certificate of the ingress controller ([ADR-0006](adr/0006-preview-tls.md)):
-no certificate or key is ever written to a preview namespace, and the
-operator has no right on Secrets.
+no certificate or key is ever written to a preview namespace.
 
 - Code: [`ingress.go`](../internal/controller/ingress.go).
 - Tests: `TestReconcileServesHTTPS`, `TestEnvtestAcceptsTLSIngress`; on a real
   server, the preview namespace held no Secret
   ([try on a server](try-on-a-server.md#7-serve-previews-over-https)).
+
+### Generated secrets stay out of the spec
+
+A preview gets its credentials, such as a database password, from
+`spec.generatedSecrets` ([ADR-0008](adr/0008-multi-service-previews.md)): the
+operator generates each value once, 32 letters and digits from
+`crypto/rand`, and keeps it in the Secret `generated-secrets` of the preview
+namespace, which is deleted with the preview. A container reads it with
+`valueFrom.generatedSecret`, which becomes a `secretKeyRef`. No value is
+written in the spec, the status, the events or the logs.
+
+This needs the largest right the operator has: `get`, `create`, `update` and
+`delete` on Secrets, in every namespace, because a ClusterRole cannot be
+limited to the namespaces of previews. What bounds it:
+
+- The operator has no `list` or `watch` on Secrets, and its client reads
+  Secrets from the API server, without a cache: no Secret of the cluster is
+  ever held in its memory.
+- It only ever names one Secret, `generated-secrets`, in the namespace of a
+  preview; it changes or deletes it only if it carries the labels of the
+  preview, and deletes it with a precondition on its UID. A Secret of that
+  name it did not create is left untouched, and the preview fails.
+- A compromised operator could still read or overwrite any Secret whose
+  namespace and name it knows. Watch its ServiceAccount
+  `vesper-controller-manager` in the audit log of the API server.
+
+- Code: [`secrets.go`](../internal/controller/secrets.go), the cache options in
+  [`cmd/main.go`](../cmd/main.go).
+- Tests: `TestReconcileKeepsGeneratedSecrets`,
+  `TestGeneratedSecretsAreNotDisclosed`, `TestReconcileLeavesForeignSecret`,
+  `TestSecretsAreNotCached`, `TestEnvtestGeneratedSecrets`.
 
 ### The webhook endpoint authenticates every delivery
 
@@ -221,7 +251,7 @@ pinned by digest or commit SHA.
   built it: there is no signature check of preview images.
 - **Environment variables are plain text** in the spec of the preview, readable
   by anyone who can read `PreviewEnvironment` objects. Do not put secrets
-  there. `vesperctl` hides them in its JSON and YAML output
+  there: use `generatedSecrets`. `vesperctl` hides them in its JSON and YAML output
   (`TestJSONOutputIsValidAndHidesEnv`), but `kubectl` does not.
 - **Creating a preview means running any image.** The right to create
   `PreviewEnvironment` objects in a namespace is the right to run code in the

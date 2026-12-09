@@ -14,7 +14,8 @@ import (
 func TestComment(t *testing.T) {
 	expires := time.Date(2026, time.November, 14, 12, 0, 0, 0, time.FixedZone("CET", 3600))
 	ready := Report{Preview: "acme-app-pr-42", State: StateReady, URL: "https://acme-app-pr-42.preview.example.com",
-		HeadSHA: sha1, ExpiresAt: &expires, Trigger: vesperv1alpha1.TriggerAll}
+		HeadSHA: sha1, ExpiresAt: &expires, Trigger: vesperv1alpha1.TriggerAll,
+		Components: []vesperv1alpha1.ComponentStatus{{Name: "app", Ready: true}}}
 
 	want := `<!-- vesper:preview acme-app-pr-42 -->
 ### ✦ Your preview is ready
@@ -73,6 +74,69 @@ func TestComment(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestCommentComponents: the comment of a preview of three components shows
+// the state of each one under the preview.
+func TestCommentComponents(t *testing.T) {
+	stack := Report{Preview: "acme-app-pr-42", State: StateFailed, URL: "https://acme-app-pr-42.preview.example.com",
+		HeadSHA: sha1, Trigger: vesperv1alpha1.TriggerAll,
+		Reason: "ImagePullFailed: component api: pod api-1 cannot pull image ghcr.io/acme/api:pr-42: not found",
+		Components: []vesperv1alpha1.ComponentStatus{
+			{Name: "web", Ready: true},
+			{Name: "api", Reason: vesperv1alpha1.ReasonImagePullFailed,
+				Message: "pod api-1 cannot pull image ghcr.io/acme/api:pr-42: not found"},
+			{Name: "postgres", Reason: vesperv1alpha1.ReasonProvisioning, Message: "0/1 replicas available"},
+		}}
+
+	want := `<!-- vesper:preview acme-app-pr-42 -->
+### ✦ Your preview failed
+
+| Preview | Status | URL | Commit | Expires |
+| --- | --- | --- | --- | --- |
+| acme-app-pr-42 | ✦ Failed | [Visit preview ↗](https://acme-app-pr-42.preview.example.com) | ` + "`1111111`" + ` | — |
+
+ImagePullFailed: component api: pod api-1 cannot pull image ghcr.io/acme/api:pr-42: not found
+
+| Component | State | Reason |
+| --- | --- | --- |
+| web | Ready | — |
+| api | Failed | ImagePullFailed: pod api-1 cannot pull image ghcr.io/acme/api:pr-42: not found |
+| postgres | Starting | Provisioning: 0/1 replicas available |
+
+<sub>Updated with each push. Deleted when the pull request closes or the TTL ends. Add the label ` + "`no-preview`" + ` to stop it. Previews by [Vesper](https://github.com/eventide-oss/vesper).</sub>
+`
+	if got := Comment(stack); got != want {
+		t.Errorf("Comment(stack) =\n%s\nwant\n%s", got, want)
+	}
+
+	stack.State = StateExpired
+	if got := Comment(stack); strings.Contains(got, "| Component |") {
+		t.Errorf("the comment of an expired preview shows its components:\n%s", got)
+	}
+}
+
+// TestReportKeyComponents: a change of state of one component changes the
+// key of a preview of several components, so the comment is written again;
+// the key of a preview of one image does not change with its component.
+func TestReportKeyComponents(t *testing.T) {
+	one := Report{Preview: "p", State: StateStarting, HeadSHA: sha1}
+	withApp := one
+	withApp.Components = []vesperv1alpha1.ComponentStatus{{Name: "app", Reason: vesperv1alpha1.ReasonProvisioning}}
+	if reportKey(withApp) != reportKey(one) {
+		t.Errorf("reportKey of one image = %q, want %q", reportKey(withApp), reportKey(one))
+	}
+
+	stack := Report{Preview: "p", State: StateStarting, HeadSHA: sha1, Components: []vesperv1alpha1.ComponentStatus{
+		{Name: "web", Ready: true}, {Name: "api", Reason: vesperv1alpha1.ReasonProvisioning},
+	}}
+	before := reportKey(stack)
+	stack.Components = []vesperv1alpha1.ComponentStatus{
+		{Name: "web", Ready: true}, {Name: "api", Reason: vesperv1alpha1.ReasonCrashLooping},
+	}
+	if reportKey(stack) == before {
+		t.Errorf("reportKey did not change when component api started crashing: %q", before)
 	}
 }
 

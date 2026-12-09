@@ -89,7 +89,7 @@ spec:
                       description: |-
                         env sets environment variables in the container of the component.
                         Names are unique. Values are stored in plain text in the object: do not
-                        put secrets here.
+                        put secrets here; take them from spec.generatedSecrets with valueFrom.
                       items:
                         description: EnvVar is an environment variable set in the
                           preview's container.
@@ -104,9 +104,28 @@ spec:
                             description: value of the variable. Empty by default.
                             maxLength: 4096
                             type: string
+                          valueFrom:
+                            description: |-
+                              valueFrom takes the value from a secret the operator generates for the
+                              preview, instead of value.
+                            properties:
+                              generatedSecret:
+                                description: |-
+                                  generatedSecret is the name of an entry of spec.generatedSecrets: the
+                                  variable holds its value.
+                                maxLength: 253
+                                minLength: 1
+                                pattern: ^[-._a-zA-Z0-9]+$
+                                type: string
+                            required:
+                            - generatedSecret
+                            type: object
                         required:
                         - name
                         type: object
+                        x-kubernetes-validations:
+                        - message: set value or valueFrom, not both
+                          rule: '!(has(self.value) && has(self.valueFrom))'
                       maxItems: 64
                       type: array
                       x-kubernetes-list-map-keys:
@@ -222,7 +241,8 @@ spec:
               env:
                 description: |-
                   env sets environment variables in the container. Names are unique.
-                  Values are stored in plain text in the object: do not put secrets here.
+                  Values are stored in plain text in the object: do not put secrets here;
+                  take them from generatedSecrets with valueFrom.
                 items:
                   description: EnvVar is an environment variable set in the preview's
                     container.
@@ -237,14 +257,53 @@ spec:
                       description: value of the variable. Empty by default.
                       maxLength: 4096
                       type: string
+                    valueFrom:
+                      description: |-
+                        valueFrom takes the value from a secret the operator generates for the
+                        preview, instead of value.
+                      properties:
+                        generatedSecret:
+                          description: |-
+                            generatedSecret is the name of an entry of spec.generatedSecrets: the
+                            variable holds its value.
+                          maxLength: 253
+                          minLength: 1
+                          pattern: ^[-._a-zA-Z0-9]+$
+                          type: string
+                      required:
+                      - generatedSecret
+                      type: object
                   required:
                   - name
                   type: object
+                  x-kubernetes-validations:
+                  - message: set value or valueFrom, not both
+                    rule: '!(has(self.value) && has(self.valueFrom))'
                 maxItems: 64
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              generatedSecrets:
+                description: |-
+                  generatedSecrets names secret values, such as a database password,
+                  that the operator generates for the preview: 32 random letters and
+                  digits each, created once and kept in the Secret generated-secrets of
+                  the preview namespace until the preview is deleted. An environment
+                  variable reads one with valueFrom.generatedSecret. No value is ever
+                  written in the spec. Names are unique keys of a Secret, such as
+                  postgres-password; at most 16.
+                items:
+                  maxLength: 253
+                  minLength: 1
+                  pattern: ^[-._a-zA-Z0-9]+$
+                  type: string
+                  x-kubernetes-validations:
+                  - message: a generated secret cannot be named . or ..
+                    rule: self != '.' && self != '..'
+                maxItems: 16
+                type: array
+                x-kubernetes-list-type: set
               image:
                 description: |-
                   image is the container image to run, pinned with a tag other than
@@ -301,9 +360,52 @@ spec:
               rule: '!has(self.components) || (!has(self.image) && !has(self.env)
                 && (!has(self.port) || self.port == 8080) && (!has(self.replicas)
                 || self.replicas == 1))'
+            - message: valueFrom.generatedSecret must name an entry of spec.generatedSecrets
+              rule: (!has(self.env) || self.env.all(e, !has(e.valueFrom) || (has(self.generatedSecrets)
+                && e.valueFrom.generatedSecret in self.generatedSecrets))) && (!has(self.components)
+                || self.components.all(c, !has(c.env) || c.env.all(e, !has(e.valueFrom)
+                || (has(self.generatedSecrets) && e.valueFrom.generatedSecret in self.generatedSecrets))))
           status:
             description: status defines the observed state of PreviewEnvironment
             properties:
+              components:
+                description: |-
+                  components is the state of each component of the preview, in spec
+                  order. A preview that gives image has one component, app.
+                items:
+                  description: ComponentStatus is the state of one component of a
+                    preview.
+                  properties:
+                    message:
+                      description: message explains reason. Empty when the component
+                        is ready.
+                      maxLength: 32768
+                      type: string
+                    name:
+                      description: name of the component.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    ready:
+                      description: ready is true when the Deployment of the component
+                        is available.
+                      type: boolean
+                    reason:
+                      description: |-
+                        reason says, in one word, why the component is not ready, such as
+                        Provisioning, ImagePullFailed, CrashLooping or RolloutStuck. Empty when
+                        it is ready.
+                      maxLength: 1024
+                      type: string
+                  required:
+                  - name
+                  - ready
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               conditions:
                 description: |-
                   conditions describe the state of the preview in detail: "Ready" sums

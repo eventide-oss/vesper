@@ -157,6 +157,38 @@ func TestEnvtestComponentsValidation(t *testing.T) {
 		{"size limit in decimal units", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
 			s.Components[2].Volumes = []vesperv1alpha1.Volume{{Path: "/data", SizeLimit: "1G"}}
 		}, "spec.components[2].volumes[0].sizeLimit"},
+		{"duplicate generated secrets", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"password", "password"}
+		}, "spec.generatedSecrets[1]"},
+		{"generated secret not a key", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"db/password"}
+		}, "spec.generatedSecrets[0]"},
+		{"generated secret named ..", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{".."}
+		}, "cannot be named . or .."},
+		{"too many generated secrets", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			for i := range vesperv1alpha1.MaxGeneratedSecrets + 1 {
+				s.GeneratedSecrets = append(s.GeneratedSecrets, fmt.Sprintf("key-%d", i))
+			}
+		}, "spec.generatedSecrets"},
+		{"unknown generated secret", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"password"}
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "pasword"}}}
+		}, "must name an entry of spec.generatedSecrets"},
+		{"generated secret without generatedSecrets", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "password"}}}
+		}, "must name an entry of spec.generatedSecrets"},
+		{"value and valueFrom", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.GeneratedSecrets = []string{"password"}
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD", Value: "secret",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "password"}}}
+		}, "set value or valueFrom, not both"},
+		{"empty generatedSecret", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+				ValueFrom: &vesperv1alpha1.EnvVarSource{}}}
+		}, "spec.components[2].env[0].valueFrom.generatedSecret"},
 		{"too many volumes", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
 			for i := range vesperv1alpha1.MaxVolumes + 1 {
 				s.Components[2].Volumes = append(s.Components[2].Volumes,
@@ -265,6 +297,16 @@ func TestReconcileRunsComponents(t *testing.T) {
 	if ready == nil || ready.Reason != vesperv1alpha1.ReasonProvisioning || ready.Message != "component web: 0/1 replicas available" {
 		t.Errorf("Ready condition = %+v, want Provisioning, component web: 0/1 replicas available", ready)
 	}
+	var names []string
+	for _, c := range p.Status.Components {
+		names = append(names, c.Name)
+		if c.Ready || c.Reason != vesperv1alpha1.ReasonProvisioning {
+			t.Errorf("component %s = %+v, want not ready, Provisioning", c.Name, c)
+		}
+	}
+	if want := []string{"web", "api", "postgres"}; !slices.Equal(names, want) {
+		t.Errorf("status.components = %v, want %v", names, want)
+	}
 }
 
 func TestComponentsCondition(t *testing.T) {
@@ -297,7 +339,7 @@ func TestComponentsCondition(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, phase := componentsCondition(tt.deployments, nil, nil)
+			got, phase, _ := componentsCondition(tt.deployments, nil, nil, nil)
 			if got != tt.want || phase != tt.wantPhase {
 				t.Errorf("componentsCondition = %+v, %s, want %+v, %s", got, phase, tt.want, tt.wantPhase)
 			}
@@ -325,10 +367,73 @@ func TestComponentsConditionKeepsPullCause(t *testing.T) {
 		{"component web: pod web-1 cannot pull: not found", "component api: pod api-1 cannot pull image " + currentImage + ": Back-off pulling image"},
 	} {
 		previous := &metav1.Condition{Reason: vesperv1alpha1.ReasonImagePullFailed, Message: tt.previous}
-		got, _ := componentsCondition([]*appsv1.Deployment{web, api}, []corev1.Pod{pod}, previous)
+		got, _, _ := componentsCondition([]*appsv1.Deployment{web, api}, []corev1.Pod{pod}, previous, nil)
 		if got.reason != vesperv1alpha1.ReasonImagePullFailed || got.message != tt.want {
 			t.Errorf("after %q: condition = %+v, want ImagePullFailed, %q", tt.previous, got, tt.want)
 		}
+	}
+}
+
+// componentDeployment returns the Deployment of the component name, running
+// image, and a pod of it waiting for reason.
+func componentDeployment(name, image, reason, message string) (*appsv1.Deployment, corev1.Pod) {
+	d := testDeployment(image)
+	d.Name = name
+	d.Spec.Selector.MatchLabels = map[string]string{LabelComponent: name}
+	d.Spec.Template.Spec.Containers[0].Name = name
+	pod := testPod(name+"-1", image, reason, message)
+	pod.Labels = map[string]string{LabelComponent: name}
+	pod.Spec.Containers[0].Name, pod.Status.ContainerStatuses[0].Name = name, name
+	return d, pod
+}
+
+// TestComponentsStatus: in a stack where one component cannot pull its image
+// and another crashes, each component tells its own state, and the Ready
+// condition names the first one that failed.
+func TestComponentsStatus(t *testing.T) {
+	web, _ := componentDeployment("web", "ghcr.io/acme/web:pr-42", "", "")
+	web.Status = appsv1.DeploymentStatus{ObservedGeneration: 1, Replicas: 1, UpdatedReplicas: 1, AvailableReplicas: 1}
+	api, apiPod := componentDeployment("api", "ghcr.io/acme/api:pr-42", "ErrImagePull", "not found")
+	db, dbPod := componentDeployment("postgres", "postgres:17.2", "CrashLoopBackOff", "back-off 10s")
+	dbPod.Status.ContainerStatuses[0].LastTerminationState.Terminated = &corev1.ContainerStateTerminated{ExitCode: 1}
+
+	got, phase, statuses := componentsCondition([]*appsv1.Deployment{web, api, db}, []corev1.Pod{apiPod, dbPod}, nil, nil)
+	if phase != vesperv1alpha1.PhaseFailed || got.reason != vesperv1alpha1.ReasonImagePullFailed ||
+		!strings.HasPrefix(got.message, "component api: ") {
+		t.Errorf("condition = %+v, %s, want Failed, ImagePullFailed about component api", got, phase)
+	}
+	want := []vesperv1alpha1.ComponentStatus{
+		{Name: "web", Ready: true},
+		{Name: "api", Reason: vesperv1alpha1.ReasonImagePullFailed,
+			Message: "pod api-1 cannot pull image ghcr.io/acme/api:pr-42: not found"},
+		{Name: "postgres", Reason: vesperv1alpha1.ReasonCrashLooping,
+			Message: "the application of pod postgres-1 keeps exiting, last with exit code 1: " +
+				"see kubectl logs -n ns postgres-1 --previous"},
+	}
+	if !reflect.DeepEqual(statuses, want) {
+		t.Errorf("components =\n%+v\nwant\n%+v", statuses, want)
+	}
+
+	// While the kubelet waits before it pulls again, each component keeps
+	// the cause of its own last pull, even when the Available condition is
+	// about another component.
+	apiPod.Status.ContainerStatuses[0].State.Waiting = &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}
+	previous := &metav1.Condition{Reason: vesperv1alpha1.ReasonCrashLooping, Message: "component postgres: crash"}
+	_, _, statuses = componentsCondition([]*appsv1.Deployment{web, api, db}, []corev1.Pod{apiPod, dbPod}, previous, want)
+	if statuses[1] != want[1] {
+		t.Errorf("component api after a back-off = %+v, want %+v", statuses[1], want[1])
+	}
+}
+
+// TestComponentsStatusOneImage: a preview that gives image has one
+// component, app.
+func TestComponentsStatusOneImage(t *testing.T) {
+	d := testDeployment(currentImage)
+	_, _, statuses := componentsCondition([]*appsv1.Deployment{d}, nil, nil, nil)
+	want := []vesperv1alpha1.ComponentStatus{{Name: DeploymentName, Reason: vesperv1alpha1.ReasonProvisioning,
+		Message: "0/1 replicas available"}}
+	if !reflect.DeepEqual(statuses, want) {
+		t.Errorf("components = %+v, want %+v", statuses, want)
 	}
 }
 

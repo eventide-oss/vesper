@@ -260,12 +260,13 @@ code uses:
 | `ingresses` | get, list, watch, create, update, delete | the same, and delete the Ingress when the preview domain is removed |
 | `nodes` | get, list, watch | read the addresses of the nodes, to deny them to previews |
 | `endpointslices` | get, list, watch | read the addresses of the API server, to deny them to previews; the cache holds only the EndpointSlices of the Service `kubernetes` in `default` |
+| `secrets` | get, create, update, delete | keep the Secret `generated-secrets` of a preview, which holds its generated values; never listed nor watched, and read without the cache |
 
 The Role `leader-election-role` (`config/rbac/leader_election_role.yaml`), in
 `vesper-system` only, allows `get`, `create` and `update` on `leases`, and
 `create` and `patch` on `events`: when several replicas run, the one that
-holds the Lease works and the others wait. The operator cannot read Secrets
-or ConfigMaps, nor create pods.
+holds the Lease works and the others wait. The operator cannot list or watch
+Secrets, nor read ConfigMaps, nor create pods.
 
 These rights are cluster-wide: RBAC cannot limit them to the namespaces of
 previews. The code protects the rest of the cluster instead: it modifies or
