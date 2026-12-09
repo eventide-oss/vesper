@@ -4,7 +4,7 @@
 - **Issue / PR:** #n
 - **Time spent:** about N h
 
-Copy this file to `docs/journal/YYYY-MM-DD-short-title.md` for each work
+Copy this file to `docs/project/archive/journal/YYYY-MM-DD-short-title.md` for each work
 session. Write for your future self, in English, in your own words.
 
 ## What I built

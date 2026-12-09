@@ -1,7 +1,7 @@
 # Databases in a preview
 
 A preview can run its own database, next to the application, as one more
-component ([ADR-0008](adr/0008-multi-service-previews.md)). The other
+component ([ADR-0008](../architecture/decisions/0008-multi-service-previews.md)). The other
 components reach it by its name, `postgres:5432` in the example below. Its
 data starts from the image and lives as long as its pod.
 
@@ -95,9 +95,9 @@ with `valueFrom.generatedSecret` in each component that needs it. The
 operator generates the value once, 32 letters and digits, and keeps it in the
 Secret `generated-secrets` of the preview namespace; it never changes for the
 life of the preview and is deleted with it
-([security model](security.md#generated-secrets-stay-out-of-the-spec)).
+([security model](../security/README.md#generated-secrets-stay-out-of-the-spec)).
 
 The value holds only letters and digits, so the application can build its
 connection string from it without escaping. Only the pods of the preview can
 reach the database: the network policy of the preview keeps everything else
-out ([security model](security.md#a-preview-is-isolated-on-the-network)).
+out ([security model](../security/README.md#a-preview-is-isolated-on-the-network)).

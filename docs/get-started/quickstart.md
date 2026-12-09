@@ -137,12 +137,12 @@ kubectl apply -k vesper/
 To upgrade, change the version in the URL and apply it again. To list the
 flags, run the image with `--help`:
 `docker run --rm ghcr.io/eventide-oss/vesper:$VERSION --help`.
-[Development](development.md#public-address) explains the preview domain, HTTPS
+[Development](../project/development.md#public-address) explains the preview domain, HTTPS
 and the ingress class.
 
 ## Next
 
-- [vesperctl reference](cli.md) and [cheat sheet](cheatsheet.md).
+- [vesperctl reference](../reference/cli.md) and [cheat sheet](../reference/cheatsheet.md).
 - [Try Vesper on a server](try-on-a-server.md): k3s, a real domain and HTTPS.
-- [Security model](security.md): what Vesper protects against, and what it
+- [Security model](../security/README.md): what Vesper protects against, and what it
   does not.

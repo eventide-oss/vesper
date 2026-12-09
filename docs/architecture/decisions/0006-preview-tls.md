@@ -62,7 +62,7 @@ and a different object per preview (#99). The flag can keep its meaning then.
   the default certificate (the `default` TLS store) and enable TLS on the
   `websecure` entrypoint, as its Helm chart and k3s do by default: Traefik
   enables TLS on a route from the entrypoint, not from the TLS section of the
-  Ingress. `docs/development.md` describes it; other controllers have an
+  Ingress. `docs/project/development.md` describes it; other controllers have an
   equivalent setting.
 - One certificate covers every preview, and its renewal is the job of
   cert-manager (or of whoever issued it), not of Vesper. The server guide

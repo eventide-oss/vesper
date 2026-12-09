@@ -1,6 +1,6 @@
 # GoReleaser builds the release assets of vesperctl: one archive per platform
 # and a file of SHA-256 checksums. `make release-snapshot` runs it locally
-# without publishing anything. See docs/development.md.
+# without publishing anything. See docs/project/development.md.
 version: 2
 
 project_name: vesperctl
@@ -105,4 +105,4 @@ release:
     ```
 
     The second command checks that the archive was built from this
-    repository by its release workflow. See docs/release.md.
+    repository by its release workflow. See docs/project/release.md.

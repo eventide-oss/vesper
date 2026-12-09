@@ -14,7 +14,7 @@
 # as a database, need none. The run succeeds once every image is pushed, and
 # only then does the preview move all its components to the new commit.
 #
-# See docs/github-integration.md.
+# See docs/guides/github-integration.md.
 name: Preview
 
 on:

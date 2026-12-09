@@ -35,13 +35,13 @@ generate: controller-gen ## Generate the DeepCopy methods of the API types.
 	"$(CONTROLLER_GEN)" object:headerFile="hack/boilerplate.go.txt",year=$(YEAR) paths="./..."
 
 .PHONY: docs-reference
-docs-reference: crd-ref-docs ## Generate docs/crd-reference.md from the Go types of the API.
+docs-reference: crd-ref-docs ## Generate docs/reference/crd.md from the Go types of the API.
 	"$(CRD_REF_DOCS)" --source-path=api --config=hack/crd-ref-docs/config.yaml \
-		--renderer=markdown --output-path=docs/crd-reference.md --log-level=WARN
+		--renderer=markdown --output-path=docs/reference/crd.md --log-level=WARN
 
 # Files the generators write: the CRD and RBAC manifests, the DeepCopy
 # methods, and the reference of the API.
-GENERATED_PATHS := config/crd/bases config/rbac/role.yaml ':(glob)**/zz_generated.*.go' docs/crd-reference.md
+GENERATED_PATHS := config/crd/bases config/rbac/role.yaml ':(glob)**/zz_generated.*.go' docs/reference/crd.md
 
 .PHONY: verify-generated
 verify-generated: manifests generate docs-reference ## Fail if the generated files differ from the committed ones.
@@ -85,7 +85,7 @@ vet: ## Run go vet.
 	go vet ./...
 
 .PHONY: lint
-lint: ## Run golangci-lint (install it first, see docs/development.md).
+lint: ## Run golangci-lint (install it first, see docs/project/development.md).
 	golangci-lint run
 
 .PHONY: check-license
@@ -93,7 +93,7 @@ check-license: ## Fail if a Go file has no license header.
 	hack/check-license.sh
 
 .PHONY: shellcheck
-shellcheck: ## Check the scripts of hack/ with ShellCheck (install it first, see docs/development.md).
+shellcheck: ## Check the scripts of hack/ with ShellCheck (install it first, see docs/project/development.md).
 	shellcheck hack/*.sh
 
 ##@ Build
@@ -164,15 +164,15 @@ undeploy: kustomize ## Remove the operator. Add ignore-not-found=true to ignore 
 
 ##@ Local cluster
 
-# Local development cluster (see docs/development.md).
+# Local development cluster (see docs/project/development.md).
 # The kubectl context created by kind is named "kind-$(KIND_CLUSTER)".
 KIND_CLUSTER ?= vesper-dev
 
 # Idempotent: does nothing if the cluster already exists.
 .PHONY: kind-up
 kind-up: ## Create the local kind cluster if it does not exist.
-	@command -v kind >/dev/null || { echo "kind is not installed: see docs/development.md" >&2; exit 1; }
-	@command -v docker >/dev/null || { echo "docker is not installed: see docs/development.md" >&2; exit 1; }
+	@command -v kind >/dev/null || { echo "kind is not installed: see docs/project/development.md" >&2; exit 1; }
+	@command -v docker >/dev/null || { echo "docker is not installed: see docs/project/development.md" >&2; exit 1; }
 	@if kind get clusters 2>/dev/null | grep -qx "$(KIND_CLUSTER)"; then \
 		echo "kind cluster $(KIND_CLUSTER) already exists"; \
 	else \
@@ -182,7 +182,7 @@ kind-up: ## Create the local kind cluster if it does not exist.
 # Idempotent: kind does not fail when the cluster does not exist.
 .PHONY: kind-down
 kind-down: ## Delete the local kind cluster.
-	@command -v kind >/dev/null || { echo "kind is not installed: see docs/development.md" >&2; exit 1; }
+	@command -v kind >/dev/null || { echo "kind is not installed: see docs/project/development.md" >&2; exit 1; }
 	kind delete cluster --name "$(KIND_CLUSTER)"
 
 ##@ Dependencies

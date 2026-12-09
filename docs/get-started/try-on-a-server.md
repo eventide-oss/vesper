@@ -269,7 +269,7 @@ YAML
 laptop$ vesperctl delete big --yes
 ```
 
-Read the metrics, as [Metrics](metrics.md) describes: without a token the
+Read the metrics, as [Metrics](../reference/metrics.md) describes: without a token the
 endpoint answers 401, with the token of a ServiceAccount bound to
 `vesper-metrics-reader` it serves `vesper_previews_active` and
 `vesper_previews_expired_total`. The counter starts at zero each time the
@@ -278,7 +278,7 @@ operator starts.
 ## 7. Serve previews over HTTPS
 
 Vesper serves previews over HTTPS with the default certificate of the ingress
-controller ([ADR-0006](adr/0006-preview-tls.md)): one wildcard certificate for
+controller ([ADR-0006](../architecture/decisions/0006-preview-tls.md)): one wildcard certificate for
 `*.preview.example.com`, from Let's Encrypt. Let's Encrypt issues wildcards
 only through the DNS-01 challenge: [cert-manager](https://cert-manager.io/)
 proves that you control the domain by writing a TXT record through the API of
@@ -365,7 +365,7 @@ laptop$ echo | openssl s_client -connect test.preview.example.com:443 -servernam
 ```
 
 k3s configures Traefik with TLS on its `websecure` entrypoint, which Vesper
-needs (see [HTTPS](development.md#https)); with another Traefik install, set
+needs (see [HTTPS](../project/development.md#https)); with another Traefik install, set
 it as described there.
 
 Then switch to production: create the same ClusterIssuer named

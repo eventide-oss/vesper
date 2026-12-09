@@ -55,7 +55,7 @@ preview is disposable, and its safety does not depend on each template.
   restricted Pod Security profile, a ResourceQuota, a LimitRange and a
   default-deny NetworkPolicy. The policy also blocks the API server and the
   kubelets through the addresses of the nodes, which is easy to miss in a
-  hand-written policy ([security model](security.md)). It is verified with
+  hand-written policy ([security model](../security/README.md)). It is verified with
   kindnet, Calico and Cilium.
 - **Gone on time.** A TTL, from 1 minute to 7 days, deletes a preview and its
   namespace even if its pull request stays open for weeks. Neither the Pull
@@ -104,7 +104,7 @@ tools. As experience, not as a benchmark:
 - **You want previews that are isolated and expire without writing it into
   each template, or you do not run GitOps:** Vesper.
 - **Both:** let Argo CD or Flux install and upgrade Vesper itself, from the
-  `install.yaml` of a release and a [kustomize overlay](quickstart.md), and
+  `install.yaml` of a release and a [kustomize overlay](../get-started/quickstart.md), and
   let Vesper run the previews.
 
 ## At a glance

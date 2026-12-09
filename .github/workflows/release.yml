@@ -4,7 +4,7 @@ name: Release
 # The image job publishes the operator image; the release job then builds
 # the other assets, among them install.yaml with that image pinned by digest,
 # and creates a draft release. Every asset gets a provenance attestation. A
-# maintainer reads the draft and publishes it. See docs/release.md.
+# maintainer reads the draft and publishes it. See docs/project/release.md.
 on:
   push:
     tags: ["v*"]

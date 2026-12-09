@@ -26,8 +26,9 @@ const repo = resolve(site, '..');
 const docs = join(repo, 'docs');
 const content = join(site, 'src/content/docs');
 
-// The learning journal holds only its template for now: it stays on GitHub.
-const excluded = (rel) => rel.startsWith('journal/');
+// The archive (the acceptance run of v0.1, the learning journal) stays on
+// GitHub: links to it point there.
+const excluded = (rel) => rel.startsWith('project/archive/');
 
 async function markdownFiles(dir, prefix = '') {
 	const files = [];

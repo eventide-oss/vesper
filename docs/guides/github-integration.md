@@ -3,7 +3,7 @@
 This guide connects Vesper to GitHub: each pull request of a repository gets
 a preview of its own, which follows its pushes and closes with it, and a
 comment on the pull request gives its URL. It is the GitHub integration of
-v0.2 ([ADR-0007](adr/0007-github-integration.md)), available from
+v0.2 ([ADR-0007](../architecture/decisions/0007-github-integration.md)), available from
 `v0.2.0-rc.2`.
 
 It has two parts, for two roles:
@@ -55,7 +55,7 @@ pull request ──► GitHub Actions builds and pushes ghcr.io/acme/app:pr-42-<
 ## Before you start
 
 - Vesper `v0.2.0-rc.2` or later on a cluster reachable from the Internet,
-  with a preview domain and HTTPS. [Try Vesper on a server](try-on-a-server.md)
+  with a preview domain and HTTPS. [Try Vesper on a server](../get-started/try-on-a-server.md)
   sets this up. GitHub must reach the webhook endpoint over HTTPS: a kind
   cluster on a laptop cannot receive the webhooks.
 - A host for the webhook endpoint. Under the preview domain, such as
@@ -120,7 +120,7 @@ fails, since `vesper-github` is not installed yet. You send it again in A6.
 
 On the page of the App, note the **App ID**, a number: it is not a secret.
 Under **Display information**, you can upload a logo, such as
-[the one of Vesper](images/logo-github-app.png).
+[the one of Vesper](../images/logo-github-app.png).
 
 ### A3. Generate the private key
 
@@ -223,13 +223,13 @@ requests.
 
 The application must run as a non-root user, and listen on a port above
 1024: previews run under the Pod Security profile `restricted`
-([security model](security.md)). For a static site, the image
+([security model](../security/README.md)). For a static site, the image
 `nginxinc/nginx-unprivileged` serves on port 8080 as user 101.
 
-Copy [the example workflow](../examples/github-actions/preview.yml) to
+Copy [the example workflow](../../examples/github-actions/preview.yml) to
 `.github/workflows/preview.yml` in the repository, and set `image` in its
 matrix to the image of the application, in lowercase, such as
-`ghcr.io/acme/app`; a [stack of several services](preview-sources.md#several-services)
+`ghcr.io/acme/app`; a [stack of several services](../reference/preview-sources.md#several-services)
 lists one entry per image it builds. It runs
 on each pull request, builds the image and pushes it as
 `ghcr.io/acme/app:pr-<number>-<head commit>`. It pins each action to a commit
@@ -254,7 +254,7 @@ on its own once the image is public.
 ### B4. Allow the repository
 
 An administrator of the cluster creates the namespace where the previews of
-the repository are listed, and the [`PreviewSource`](preview-sources.md) of
+the repository are listed, and the [`PreviewSource`](../reference/preview-sources.md) of
 the repository:
 
 ```yaml
@@ -285,7 +285,7 @@ kubectl get previewsources
 ```
 
 `image` must match the tag the workflow pushes, and `buildWorkflow` its file
-name. [Allow a repository](preview-sources.md) describes every field.
+name. [Allow a repository](../reference/preview-sources.md) describes every field.
 
 ### B5. Open a pull request
 
@@ -319,7 +319,7 @@ kubectl get previewenvironments -n previews-acme
 - **Drafts** get a preview once they are ready for review. **Forks** get none
   by default. With `forkPullRequests: RequireLabel`, a maintainer approves
   each commit of a fork with the label `preview`
-  ([Pull requests from forks](preview-sources.md#pull-requests-from-forks)).
+  ([Pull requests from forks](../reference/preview-sources.md#pull-requests-from-forks)).
 
 ## Repositories of another account
 
@@ -349,4 +349,4 @@ account that owns it. For the repositories of another organization, either:
 
 The resync looks at every open pull request every 10 minutes, so a missed
 webhook delays a preview, but never loses it. For the internals of
-`vesper-github`, see [Development](development.md#vesper-github).
+`vesper-github`, see [Development](../project/development.md#vesper-github).

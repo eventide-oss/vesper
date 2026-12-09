@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The acceptance run of a release (docs/acceptance-v0.1.md): installs the
+# The acceptance run of a release (docs/project/archive/acceptance-v0.1.md): installs the
 # release on a fresh kind cluster and checks each criterion, printing what
 # it sees. It never touches your other clusters: it uses a kubeconfig of its
 # own, in a temporary directory, and deletes the cluster at the end.

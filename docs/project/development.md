@@ -30,7 +30,7 @@ version and update the file and the table above.
 ## Operator layout
 
 The operator (the "manager") was scaffolded with Kubebuilder v4 (see
-[ADR-0001](adr/0001-use-kubebuilder.md)). The scaffold that Kubebuilder writes
+[ADR-0001](../architecture/decisions/0001-use-kubebuilder.md)). The scaffold that Kubebuilder writes
 by itself is kept as generated; files that duplicate the repository's own
 conventions (README, Makefile, CI workflows, lint config) were not taken.
 
@@ -213,7 +213,7 @@ until their next rollout: a quota does not evict pods it already admitted.
 
 Each preview namespace has a NetworkPolicy named `preview` that denies all
 traffic to and from its pods, except
-([ADR-0005](adr/0005-network-isolation.md)):
+([ADR-0005](../architecture/decisions/0005-network-isolation.md)):
 
 | Direction | Allowed |
 | --- | --- |
@@ -318,7 +318,7 @@ TLS section for its host that names no Secret, and `status.url` starts with
 `https://`. The ingress controller serves the host with its **default
 certificate**, which must be a wildcard for `*.<preview domain>`: it is
 configured once, and no private key is copied into preview namespaces
-([ADR-0006](adr/0006-preview-tls.md)). Without the flag, nothing changes; when
+([ADR-0006](../architecture/decisions/0006-preview-tls.md)). Without the flag, nothing changes; when
 it is removed, the TLS sections go at the next reconciliation.
 
 With Traefik, two settings, both on by default in its Helm chart and in k3s
@@ -347,7 +347,7 @@ the TLS section and the URL; kind has no ingress controller there.
 
 A preview expires `spec.ttl` after its creation: `status.expiresAt` is
 `metadata.creationTimestamp + spec.ttl`, recomputed at every reconciliation
-(`ttl.go`, [ADR-0004](adr/0004-ttl-semantics.md)). The `Expires` column of
+(`ttl.go`, [ADR-0004](../architecture/decisions/0004-ttl-semantics.md)). The `Expires` column of
 `kubectl get pe` and `vesperctl get` show it.
 
 - The controller does not poll: each reconciliation returns
@@ -405,7 +405,7 @@ kubectl delete namespace -l vesper.eventide.dev/preview-namespace=<namespace>,ve
 ### How Vesper tracks preview objects
 
 The reasons for this design, and the alternatives, are in
-[ADR-0002](adr/0002-namespace-per-preview.md).
+[ADR-0002](../architecture/decisions/0002-namespace-per-preview.md).
 
 Every object Vesper creates for a preview (the namespace, the Deployment, its
 pods, the Service and the Ingress) carries the same three labels, set by
@@ -459,7 +459,7 @@ After a change, regenerate and commit the generated files:
 
 ```sh
 make manifests generate   # CRD, RBAC role (from the +kubebuilder:rbac markers) and DeepCopy methods
-make docs-reference       # docs/crd-reference.md, from the same types and comments
+make docs-reference       # docs/reference/crd.md, from the same types and comments
 make verify-generated     # what CI runs: fails if a generated file is not committed
 ```
 
@@ -495,10 +495,10 @@ anything:
 - **The operator**: the program that watches previews and creates their
   namespace, Deployment and Service, then writes their status. Here you run
   it on your machine with `make run`; to install it in the cluster from a
-  release, see the [quickstart](quickstart.md).
+  release, see the [quickstart](../get-started/quickstart.md).
 
 Use `vesperctl` to create, read, extend and delete previews (see the
-[cheat sheet](cheatsheet.md)), or `kubectl`, as for any Kubernetes
+[cheat sheet](../reference/cheatsheet.md)), or `kubectl`, as for any Kubernetes
 object. The steps below use `kubectl` and a manifest.
 
 **1. Build the binaries.** `bin/vesperctl` is the CLI, `bin/manager` the
@@ -766,12 +766,12 @@ checks the checksums and the version the Linux binary prints.
 
 ## vesper-github
 
-`vesper-github` is the GitHub integration of v0.2 ([ADR-0007](adr/0007-github-integration.md)):
+`vesper-github` is the GitHub integration of v0.2 ([ADR-0007](../architecture/decisions/0007-github-integration.md)):
 a second program, `cmd/vesper-github`, built into the same image as the
 operator, and deployed next to it by `config/github`. It is the only part of
 Vesper that faces the Internet. It receives and authenticates the webhooks
 of the GitHub App, and turns the pull requests of the repositories that a
-[`PreviewSource`](preview-sources.md) allows into `PreviewEnvironment`
+[`PreviewSource`](../reference/preview-sources.md) allows into `PreviewEnvironment`
 objects (`internal/github`).
 
 - **A queue of pull requests.** A webhook only says which pull request
@@ -829,7 +829,7 @@ objects (`internal/github`).
   8443, for authorized clients only.
 
 To install it from a release, with a GitHub App of your own, follow
-[Previews from pull requests](github-integration.md).
+[Previews from pull requests](../guides/github-integration.md).
 
 Try it on the local cluster, with a secret of your own and a signed `ping`:
 

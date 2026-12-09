@@ -27,7 +27,7 @@ private address for Code of Conduct reports).
   the issue and the pull request. A maintainer's approval is enough.
 - **Significant changes** (public API such as the CRD, security model,
   dependencies with a large footprint, project direction) are written down as an
-  Architecture Decision Record in `docs/adr/` and discussed in the pull request
+  Architecture Decision Record in `docs/architecture/decisions/` and discussed in the pull request
   that adds it. We aim for consensus; when there is none, the maintainers
   decide, and the record states the alternatives that were rejected and why.
 - **Merging**: a pull request is merged by a maintainer other than its author

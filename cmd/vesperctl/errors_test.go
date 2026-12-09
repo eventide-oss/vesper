@@ -139,7 +139,7 @@ func TestServerAddress(t *testing.T) {
 	}
 }
 
-// TestExitCodeContract pins the exit codes documented in docs/cli.md:
+// TestExitCodeContract pins the exit codes documented in docs/reference/cli.md:
 // 0 on success, 2 when the command line is wrong, 1 when a valid command
 // fails. No error ever prints a Go stack trace.
 func TestExitCodeContract(t *testing.T) {

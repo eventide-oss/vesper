@@ -4,10 +4,10 @@ A `PreviewSource` allows a GitHub repository to have previews of its pull
 requests, and says how to build them. It is the list of the GitHub
 integration: a pull request of a repository without a `PreviewSource` gets no
 preview, even if the GitHub App of Vesper is installed on it
-([ADR-0007](adr/0007-github-integration.md)).
+([ADR-0007](../architecture/decisions/0007-github-integration.md)).
 
 > `vesper-github`, the GitHub integration of v0.2, reads the sources.
-> [Previews from pull requests](github-integration.md) sets it up, from the
+> [Previews from pull requests](../guides/github-integration.md) sets it up, from the
 > GitHub App to the first preview.
 
 ## Who creates it
@@ -65,7 +65,7 @@ kubectl get previewsources
 | `forkPullRequests` | no | `Deny` (default) or `RequireLabel`, see below |
 | `defaults` | no | the port, replicas, TTL and environment of the previews, or their components and [generated secrets](#generated-secrets), with the bounds of a `PreviewEnvironment` |
 
-Every field is described in the [CRD reference](crd-reference.md).
+Every field is described in the [CRD reference](crd.md).
 
 ### The image
 
@@ -87,9 +87,9 @@ request event arrives: use it only when the image is pushed before.
 ### Several services
 
 A preview can run a stack instead of one image: a frontend, an API, a
-database ([ADR-0008](adr/0008-multi-service-previews.md)). Give
+database ([ADR-0008](../architecture/decisions/0008-multi-service-previews.md)). Give
 `defaults.components` instead of `image`, with the fields of the components
-of a [`PreviewEnvironment`](crd-reference.md), where `image` is a template:
+of a [`PreviewEnvironment`](crd.md), where `image` is a template:
 
 ```yaml
 apiVersion: vesper.eventide.dev/v1alpha1
@@ -149,7 +149,7 @@ spec:
 In the example, the API reads the password of its database, and no one
 writes it: `defaults.generatedSecrets` names `postgres-password`, and each
 preview gets a value of its own, 32 random letters and digits, as with
-`spec.generatedSecrets` of a `PreviewEnvironment` ([databases](databases.md)).
+`spec.generatedSecrets` of a `PreviewEnvironment` ([databases](../guides/databases.md)).
 
 - The source holds only the name. The value is never in the source, the pull
   request, its comment or the `PreviewEnvironment`: the operator generates it
@@ -164,7 +164,7 @@ preview gets a value of its own, 32 random letters and digits, as with
 `buildWorkflow` builds **every** image of a commit before it succeeds: once a
 run succeeds on a commit, every component with `{{sha}}` moves to that commit
 together, so that the web never runs against the API of another commit. The
-[example workflow](../examples/github-actions/preview.yml) builds two images.
+[example workflow](../../examples/github-actions/preview.yml) builds two images.
 
 ### Which pull requests get a preview
 
@@ -186,7 +186,7 @@ code is not reviewed.
 
 **The risk.** The preview runs the code of a stranger on your cluster, with
 the network access and the resources the isolation of Vesper gives a
-preview ([security model](security.md)). Adding the label means *I read this
+preview ([security model](../security/README.md)). Adding the label means *I read this
 code and I accept to run it*. Read it first, the workflow that builds it too.
 
 How the label approves a commit:
@@ -209,7 +209,7 @@ How the label approves a commit:
 
 **The image.** On a pull request from a fork, GitHub gives the workflow a
 read-only token, and no secrets: the workflow of the [GitHub
-guide](github-integration.md) cannot push the image of a fork. Until Vesper
+guide](../guides/github-integration.md) cannot push the image of a fork. Until Vesper
 documents a safe way to build them
 ([#189](https://github.com/eventide-oss/vesper/issues/189)), use
 `RequireLabel` only if your CI already pushes images of forks.

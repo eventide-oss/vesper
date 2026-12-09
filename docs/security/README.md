@@ -3,7 +3,7 @@
 Vesper runs code from pull requests, written by anyone allowed to open one,
 inside a cluster you care about. This page says what Vesper protects against,
 what it does not, and how to install it safely. To report a vulnerability, see
-[SECURITY.md](../SECURITY.md).
+[SECURITY.md](../../SECURITY.md).
 
 **A namespace is a soft boundary.** Vesper puts several layers between a
 preview and the rest of the cluster, but they all rest on the Linux kernel and
@@ -33,8 +33,8 @@ dropped, the `RuntimeDefault` seccomp profile, no ServiceAccount token
 mounted. The API server rejects any pod of the namespace that breaks the
 standard, even one created by hand.
 
-- Code: [`deployment.go`](../internal/controller/deployment.go) (`mutateDeployment`),
-  [`previewenvironment_controller.go`](../internal/controller/previewenvironment_controller.go) (namespace labels).
+- Code: [`deployment.go`](../../internal/controller/deployment.go) (`mutateDeployment`),
+  [`previewenvironment_controller.go`](../../internal/controller/previewenvironment_controller.go) (namespace labels).
 - Tests: `TestReconcileCreatesDeployment`, `TestReconcileRestoresNamespaceLabels`,
   `TestEnvtestRejectsPrivilegedPod`.
 
@@ -45,16 +45,16 @@ default request and limit, and a ResourceQuota: by default 4 CPU, 4 GiB of
 memory, 10 pods, and no NodePort or LoadBalancer Service, so a preview cannot
 open a port on the nodes. The API server refuses more than 5 replicas.
 
-- Code: [`quota.go`](../internal/controller/quota.go), the `Maximum=5` marker in
-  [`previewenvironment_types.go`](../api/v1alpha1/previewenvironment_types.go).
+- Code: [`quota.go`](../../internal/controller/quota.go), the `Maximum=5` marker in
+  [`previewenvironment_types.go`](../../api/v1alpha1/previewenvironment_types.go).
 - Tests: `TestReconcileCreatesDefaultLimits`, `TestReconcileCreatesLimitsBeforeDeployment`,
   `TestEnvtestCreatesLimits`, `TestEnvtestAPIValidation`. On a real server, a
-  pod over the quota was refused ([try on a server](try-on-a-server.md#6-check-the-isolation-of-previews)).
+  pod over the quota was refused ([try on a server](../get-started/try-on-a-server.md#6-check-the-isolation-of-previews)).
 
 ### A preview is isolated on the network
 
-Two NetworkPolicies in each preview namespace ([ADR-0005](adr/0005-network-isolation.md),
-amended by [ADR-0008](adr/0008-multi-service-previews.md)) control who reaches a
+Two NetworkPolicies in each preview namespace ([ADR-0005](../architecture/decisions/0005-network-isolation.md),
+amended by [ADR-0008](../architecture/decisions/0008-multi-service-previews.md)) control who reaches a
 preview. Inside the preview, every pod reaches every port of the others, so
 that its components call each other. From namespaces that are not previews
 (the ingress controller), only the pods of the exposed component are reached,
@@ -64,8 +64,8 @@ the pods of the preview, DNS, and the public internet: not the private,
 link-local and shared address ranges, nor the public addresses of the nodes
 and of the API server, which the operator reads and keeps up to date.
 
-- Code: [`networkpolicy.go`](../internal/controller/networkpolicy.go),
-  [`hostaddresses.go`](../internal/controller/hostaddresses.go).
+- Code: [`networkpolicy.go`](../../internal/controller/networkpolicy.go),
+  [`hostaddresses.go`](../../internal/controller/hostaddresses.go).
 - Tests: `TestReconcileCreatesNetworkPolicy`, `TestReconcileExposesOneComponent`,
   `TestReconcileRestoresChangedNetworkPolicy`, `TestReconcileDeniesHostAddresses`,
   `TestEnvtestDeniesNewNodeAddress`, and the e2e tests `TestPreviewNetworkIsolation`,
@@ -98,7 +98,7 @@ deleted by hand, the operator puts it back. If it cannot write the
 NetworkPolicy, or read the addresses it needs, it does not create the
 Deployment.
 
-- Code: [`previewenvironment_controller.go`](../internal/controller/previewenvironment_controller.go) (`Reconcile`).
+- Code: [`previewenvironment_controller.go`](../../internal/controller/previewenvironment_controller.go) (`Reconcile`).
 - Tests: `TestReconcileCreatesLimitsBeforeDeployment`, `TestReconcileRestoresChangedQuota`,
   `TestReconcileLeavesForeignNetworkPolicyUntouched` (no Deployment without the
   policy), `TestEnvtestRestoresDeletedObjects`.
@@ -111,7 +111,7 @@ operator does not run: an image that is not pinned with a tag other than
 5, a port outside 1 to 65535, environment variable names that are not
 identifiers, and names over 63 characters.
 
-- Code: the markers of [`previewenvironment_types.go`](../api/v1alpha1/previewenvironment_types.go).
+- Code: the markers of [`previewenvironment_types.go`](../../api/v1alpha1/previewenvironment_types.go).
 - Tests: `TestEnvtestAPIValidation`, `TestEnvtestAPIDefaults`.
 
 ### Vesper only touches what it created
@@ -123,8 +123,8 @@ object alone and reports a conflict. Deletions carry a precondition on the UID
 of the object, so an object deleted and created again in between is not
 removed by mistake.
 
-- Code: [`naming.go`](../internal/controller/naming.go), [`labels.go`](../internal/controller/labels.go),
-  [`finalizer.go`](../internal/controller/finalizer.go).
+- Code: [`naming.go`](../../internal/controller/naming.go), [`labels.go`](../../internal/controller/labels.go),
+  [`finalizer.go`](../../internal/controller/finalizer.go).
 - Tests: `TestNamespaceNameAvoidsCollisions`, `TestReconcileLeavesForeignNamespaceUntouched`,
   `TestReconcileLeavesForeignDeploymentUntouched` and the other `...Foreign...`
   tests, `TestDeletionKeepsForeignNamespace`, `TestEnvtestNamespaceConflict`,
@@ -135,7 +135,7 @@ removed by mistake.
 A preview is deleted when its TTL passes, and deleting a preview deletes its
 namespace and everything in it, through a finalizer.
 
-- Code: [`ttl.go`](../internal/controller/ttl.go), [`finalizer.go`](../internal/controller/finalizer.go).
+- Code: [`ttl.go`](../../internal/controller/ttl.go), [`finalizer.go`](../../internal/controller/finalizer.go).
 - Tests: `TestDeletionDeletesNamespaceThenPreview`, `TestEnvtestExpiresAtFollowsTTL`, the e2e test `TestCLIExpiry`.
 
 ### The operator has narrow rights
@@ -146,28 +146,28 @@ EndpointSlices without writing them. Its own pod meets the `restricted` standard
 read-only root filesystem, in a namespace that enforces it.
 
 - Code: the `+kubebuilder:rbac` markers in
-  [`previewenvironment_controller.go`](../internal/controller/previewenvironment_controller.go),
-  generated into [`config/rbac/role.yaml`](../config/rbac/role.yaml);
-  [`config/manager/manager.yaml`](../config/manager/manager.yaml).
+  [`previewenvironment_controller.go`](../../internal/controller/previewenvironment_controller.go),
+  generated into [`config/rbac/role.yaml`](../../config/rbac/role.yaml);
+  [`config/manager/manager.yaml`](../../config/manager/manager.yaml).
 - Check: `make manifests` regenerates the role, and CI fails if it drifts
   (`generated` job). The list and the reason for each right are in
-  [Development](development.md#operator-permissions).
+  [Development](../project/development.md#operator-permissions).
 
 ### HTTPS without private keys in previews
 
 With `--preview-tls`, previews are served over HTTPS with the default
-certificate of the ingress controller ([ADR-0006](adr/0006-preview-tls.md)):
+certificate of the ingress controller ([ADR-0006](../architecture/decisions/0006-preview-tls.md)):
 no certificate or key is ever written to a preview namespace.
 
-- Code: [`ingress.go`](../internal/controller/ingress.go).
+- Code: [`ingress.go`](../../internal/controller/ingress.go).
 - Tests: `TestReconcileServesHTTPS`, `TestEnvtestAcceptsTLSIngress`; on a real
   server, the preview namespace held no Secret
-  ([try on a server](try-on-a-server.md#7-serve-previews-over-https)).
+  ([try on a server](../get-started/try-on-a-server.md#7-serve-previews-over-https)).
 
 ### Generated secrets stay out of the spec
 
 A preview gets its credentials, such as a database password, from
-`spec.generatedSecrets` ([ADR-0008](adr/0008-multi-service-previews.md)): the
+`spec.generatedSecrets` ([ADR-0008](../architecture/decisions/0008-multi-service-previews.md)): the
 operator generates each value once, 32 letters and digits from
 `crypto/rand`, and keeps it in the Secret `generated-secrets` of the preview
 namespace, which is deleted with the preview. A container reads it with
@@ -189,8 +189,8 @@ limited to the namespaces of previews. What bounds it:
   namespace and name it knows. Watch its ServiceAccount
   `vesper-controller-manager` in the audit log of the API server.
 
-- Code: [`secrets.go`](../internal/controller/secrets.go), the cache options in
-  [`cmd/main.go`](../cmd/main.go).
+- Code: [`secrets.go`](../../internal/controller/secrets.go), the cache options in
+  [`cmd/main.go`](../../cmd/main.go).
 - Tests: `TestReconcileKeepsGeneratedSecrets`,
   `TestGeneratedSecretsAreNotDisclosed`, `TestReconcileLeavesForeignSecret`,
   `TestSecretsAreNotCached`, `TestEnvtestGeneratedSecrets`.
@@ -198,14 +198,14 @@ limited to the namespaces of previews. What bounds it:
 ### The webhook endpoint authenticates every delivery
 
 `vesper-github`, the GitHub integration, is the only part of Vesper that
-faces the Internet ([ADR-0007](adr/0007-github-integration.md)). It reads a
+faces the Internet ([ADR-0007](../architecture/decisions/0007-github-integration.md)). It reads a
 delivery with a limit of 5 MiB and checks its HMAC SHA-256 signature, in
 constant time, before anything looks at it; it never logs the secret or the
 payload. It has no right on Secrets: the secret of the GitHub App is mounted
 in its pod. Its other rights are previews and sources only, so that a flaw in
 it reaches no namespace, no Deployment and no Secret.
 
-- Code: [`webhook.go`](../internal/github/webhook.go), [`role.yaml`](../config/github/role.yaml).
+- Code: [`webhook.go`](../../internal/github/webhook.go), [`role.yaml`](../../config/github/role.yaml).
 - Tests: `TestReceiver`, `TestReceiverLogsNoSecret`, `TestRBACIsMinimal`.
 
 ### Metrics require authentication
@@ -215,9 +215,9 @@ the token of each request with the API server; only a caller allowed by the
 ClusterRole `vesper-metrics-reader` reads it. No label holds the name of a
 preview.
 
-- Code: [`cmd/main.go`](../cmd/main.go) (`filters.WithAuthenticationAndAuthorization`),
-  [`metrics.go`](../internal/controller/metrics.go).
-- Check: by hand, as [Metrics](metrics.md#in-a-cluster) describes (401 without
+- Code: [`cmd/main.go`](../../cmd/main.go) (`filters.WithAuthenticationAndAuthorization`),
+  [`metrics.go`](../../internal/controller/metrics.go).
+- Check: by hand, as [Metrics](../reference/metrics.md#in-a-cluster) describes (401 without
   a token); no automated test covers the authentication.
 
 ### The release can be verified
@@ -227,9 +227,9 @@ by the release workflow; `install.yaml` pins the operator image by digest; the
 image is distroless and runs as a non-root user. Base images and actions are
 pinned by digest or commit SHA.
 
-- Code: [`.github/workflows/release.yml`](../.github/workflows/release.yml),
-  [`.goreleaser.yaml`](../.goreleaser.yaml), [`Dockerfile`](../Dockerfile).
-- Check: [Releasing](release.md#verify-a-release).
+- Code: [`.github/workflows/release.yml`](../../.github/workflows/release.yml),
+  [`.goreleaser.yaml`](../../.goreleaser.yaml), [`Dockerfile`](../../Dockerfile).
+- Check: [Releasing](../project/release.md#verify-a-release).
 
 ## Known limits
 
@@ -267,10 +267,10 @@ For whoever installs Vesper:
    production workloads.
 2. **Use a CNI that enforces NetworkPolicies**, and check it: the e2e test
    `TestPreviewNetworkIsolation` shows how, and runs with Calico or Cilium
-   with `E2E_CNI` ([Development](development.md#end-to-end-test)).
+   with `E2E_CNI` ([Development](../project/development.md#end-to-end-test)).
 3. **Do not expose the API server or the kubelet** to the Internet. On a server,
    allow only 22, 80 and 443, with a final rule that drops the rest
-   ([try on a server](try-on-a-server.md#1-install-k3s)).
+   ([try on a server](../get-started/try-on-a-server.md#1-install-k3s)).
 4. **Grant `create` on `PreviewEnvironment` carefully**: the ClusterRoles
    `vesper-previewenvironment-editor-role` and
    `vesper-previewenvironment-admin-role` give it;
