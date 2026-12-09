@@ -1,0 +1,121 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// Search of the docs, in a dialog opened by any [data-search-open] button or
+// by ⌘K / Ctrl+K. Pagefind indexes the built pages (npm run build), so the
+// index and its interface load only when the dialog first opens, and only
+// from this site. In `npm run dev` there is no index: the dialog says so.
+---
+
+<dialog class="search" aria-label="Search the docs">
+	<div class="head">
+		<span class="label">Search the docs</span>
+		<button class="close" type="button" aria-label="Close search">Esc</button>
+	</div>
+	<div id="search-ui"></div>
+	<p class="missing" hidden>Search works on the built site: run <code>npm run build</code>, then <code>npm run preview</code>.</p>
+</dialog>
+
+<script>
+	const dialog = document.querySelector<HTMLDialogElement>('dialog.search');
+	let loaded: Promise<void> | undefined;
+
+	function load(): Promise<void> {
+		const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/pagefind/pagefind-ui.css' });
+		document.head.append(link);
+		return new Promise((resolve, reject) => {
+			const script = Object.assign(document.createElement('script'), { src: '/pagefind/pagefind-ui.js' });
+			script.onload = () => {
+				// @ts-expect-error: PagefindUI is a global of the script above.
+				new window.PagefindUI({ element: '#search-ui', showSubResults: true, showImages: false, autofocus: true, resetStyles: false });
+				resolve();
+			};
+			script.onerror = () => reject(new Error('no search index'));
+			document.head.append(script);
+		});
+	}
+
+	async function open() {
+		if (!dialog || dialog.open) return;
+		dialog.showModal();
+		loaded ??= load();
+		try {
+			await loaded;
+			dialog.querySelector<HTMLInputElement>('#search-ui input')?.focus();
+		} catch {
+			dialog.querySelector('.missing')?.removeAttribute('hidden');
+		}
+	}
+
+	for (const button of document.querySelectorAll('[data-search-open]')) button.addEventListener('click', open);
+	dialog?.querySelector('.close')?.addEventListener('click', () => dialog.close());
+	// A click on the backdrop, outside the panel, closes it.
+	dialog?.addEventListener('click', (event) => {
+		if (event.target === dialog) dialog.close();
+	});
+	addEventListener('keydown', (event) => {
+		if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+			event.preventDefault();
+			open();
+		}
+	});
+</script>
+
+<style>
+	.search {
+		width: min(42rem, calc(100vw - 2rem));
+		max-height: min(36rem, calc(100vh - 6rem));
+		margin: 5rem auto auto;
+		padding: 1rem 1.25rem 1.25rem;
+		border: 1px solid var(--paper-line);
+		border-radius: var(--radius-panel);
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: 0 24px 64px rgb(16 16 38 / 0.35);
+	}
+	.search::backdrop {
+		background: rgb(16 16 38 / 0.55);
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 0.75rem;
+	}
+	.head .label {
+		color: var(--ink-3);
+	}
+	.close {
+		padding: 0.25rem 0.5rem;
+		border: 1px solid var(--paper-line);
+		border-radius: 6px;
+		background: var(--white);
+		color: var(--ink-3);
+		font-family: var(--mono);
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+	.missing {
+		margin: 0.5rem 0 0;
+		color: var(--ink-3);
+	}
+	.missing code {
+		font-family: var(--mono);
+		font-size: 0.875em;
+	}
+	/* The interface of Pagefind, in the colors of the site. */
+	#search-ui {
+		--pagefind-ui-scale: 0.85;
+		--pagefind-ui-primary: var(--violet);
+		--pagefind-ui-text: var(--ink);
+		--pagefind-ui-background: var(--white);
+		--pagefind-ui-border: var(--paper-line);
+		--pagefind-ui-tag: var(--paper);
+		--pagefind-ui-border-width: 1px;
+		--pagefind-ui-border-radius: 10px;
+		--pagefind-ui-font: var(--font);
+	}
+	#search-ui :global(mark) {
+		background: var(--gold);
+		color: var(--ink);
+	}
+</style>

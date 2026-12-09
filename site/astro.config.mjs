@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import starlight from '@astrojs/starlight';
+import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import mermaid from 'astro-mermaid';
+import { codeTheme } from './src/code-theme.ts';
 
-// The pages come from docs/, translated by scripts/sync-docs.mjs.
+// The pages come from docs/, translated by scripts/sync-docs.mjs; the layout
+// of the site and of the docs is our own (#259, #260).
 export default defineConfig({
 	// Served at the root of its own domain: see docs/project/development.md.
 	site: 'https://vesperctl.dvmnthonyy.me',
@@ -44,44 +46,29 @@ export default defineConfig({
 		'/adr/0008-multi-service-previews/': '/architecture/multi-service/',
 		'/architecture/decisions/0008-multi-service-previews/': '/architecture/multi-service/',
 	},
+	markdown: {
+		shikiConfig: { theme: codeTheme },
+	},
 	integrations: [
-		// Before Starlight, so that its code blocks are left to Mermaid.
-		mermaid({ autoTheme: true }),
-		starlight({
-			title: 'Vesper',
-			description: 'Ephemeral preview environments for Kubernetes, one per pull request.',
-			logo: { light: './src/assets/mark-night.svg', dark: './src/assets/mark.svg' },
-			favicon: '/favicon.svg',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/eventide-oss/vesper' }],
-			customCss: [
-				'@fontsource-variable/inter',
-				'@fontsource-variable/jetbrains-mono',
-				'./src/styles/vesper.css',
-			],
-			// The eight sections of the docs, one folder of docs/ each (#252).
-			sidebar: [
-				{ label: 'Get started', items: ['overview', 'get-started/quickstart', 'get-started/try-on-a-server'] },
-				{ label: 'Guides', items: ['guides/github-integration', 'guides/databases', 'guides/gitops', 'guides/troubleshooting'] },
-				{ label: 'Security', items: [{ label: 'Security model', slug: 'security' }] },
-				{
-					label: 'Architecture',
-					items: [
-						{ label: 'Overview', slug: 'architecture' },
-						{ label: 'Isolation', slug: 'architecture/isolation' },
-						{ label: 'Lifecycle and TTL', slug: 'architecture/lifecycle' },
-						{ label: 'Multi-service previews', slug: 'architecture/multi-service' },
-						{ label: 'GitHub integration', slug: 'architecture/github-integration' },
-						{ label: 'HTTPS for previews', slug: 'architecture/https' },
-						{ label: 'Implementation', slug: 'architecture/implementation' },
-					],
+		sitemap(),
+		// Diagrams in the colors of Vesper, drawn in the browser.
+		mermaid({
+			theme: 'base',
+			autoTheme: false,
+			enableLog: false,
+			mermaidConfig: {
+				fontFamily: 'Instrument Sans Variable, system-ui, sans-serif',
+				themeVariables: {
+					primaryColor: '#F7F3EA',
+					primaryBorderColor: '#4A2670',
+					primaryTextColor: '#101026',
+					lineColor: '#5E5878',
+					secondaryColor: '#FFF4D6',
+					tertiaryColor: '#FFFFFF',
+					noteBkgColor: '#FFF4D6',
+					noteBorderColor: '#8A6A10',
 				},
-				{ label: 'Compare', items: ['compare/argo-cd-and-flux'] },
-				{
-					label: 'Reference',
-					items: ['reference/cli', 'reference/cheatsheet', 'reference/crd', 'reference/preview-sources', 'reference/metrics'],
-				},
-				{ label: 'Project', items: ['project/development', 'project/release', 'project/brand'] },
-			],
+			},
 		}),
 	],
 });

@@ -864,14 +864,16 @@ curl -i -X POST -H 'Content-Type: application/json' -H 'X-GitHub-Event: ping' \
 
 The pages of `docs/` are also published as a site, at
 <https://vesperctl.dvmnthonyy.me/>. `docs/` stays the only source: the
-site in `site/` is built with [Astro Starlight](https://starlight.astro.build/),
-and `site/scripts/sync-docs.mjs` translates `docs/` for it at each build. The
+site in `site/` is built with [Astro](https://astro.build/), and
+`site/scripts/sync-docs.mjs` translates `docs/` for it at each build. The
 first heading of a page becomes its title, links between pages become links of
 the site, and links to the rest of the repository point to GitHub. Write the
 docs as before, for GitHub; the site follows. The home page of the site is not in
-`docs/`: it is a page of the site, `site/src/pages/index.astro`, with its own
-layout and the design tokens of `site/src/styles/tokens.css`, and
-`docs/README.md` becomes its Overview page.
+`docs/`: it is a page of the site, `site/src/pages/index.astro`, and
+`docs/README.md` becomes its Overview page. The site has a layout of its own,
+with the design tokens of `site/src/styles/tokens.css`: the docs are drawn by
+`site/src/layouts/Docs.astro` and `site/src/styles/prose.css`, and searched
+with [Pagefind](https://pagefind.app/), which indexes the built pages.
 
 Run it locally, with Node 22.23.4 or later:
 
@@ -879,12 +881,14 @@ Run it locally, with Node 22.23.4 or later:
 cd site
 npm ci --ignore-scripts
 npm run dev      # http://localhost:4321/, reloads on change of site/
-npm run build    # the site in site/dist, then a check of its internal links
+npm run build    # the site in site/dist, its search index, then a check of its internal links
+npm run preview  # the built site, with search: http://localhost:4321/
 ```
 
 `npm run dev` translates `docs/` when it starts: run it again after editing
-`docs/`. A new page of `docs/` must also be added to the `sidebar` of
-`site/astro.config.mjs`. The workflow `.github/workflows/docs.yml` builds the
+`docs/`. Search works only on the built site (`npm run build`, then
+`npm run preview`). A new page of `docs/` must also be added to the sections of
+`site/src/docs-nav.ts`. The workflow `.github/workflows/docs.yml` builds the
 site on every pull request that touches `docs/` or `site/`, and publishes it
 from `main`.
 

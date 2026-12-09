@@ -5,6 +5,12 @@
 // the whole menu folds behind one button.
 import Star from './Star.astro';
 
+interface Props {
+	// On a page of the docs, the bar stands alone above the page.
+	docs?: boolean;
+}
+const { docs = false } = Astro.props;
+
 const GITHUB = 'https://github.com/eventide-oss/vesper';
 
 const menus = [
@@ -33,9 +39,10 @@ const menus = [
 ];
 ---
 
-<header class="bar">
+<header class:list={['bar', { docs }]}>
 	<nav class="nav" aria-label="Main">
 		<a class="brand" href="/"><Star size={22} fill="var(--cream)" /><span>vesper</span></a>
+		<button class="search-small" type="button" data-search-open aria-label="Search the docs"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5" fill="none"></circle><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5"></path></svg></button>
 		<button class="toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
 			<span class="sr">Menu</span>
 			<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 14h14" stroke="currentColor" stroke-width="1.6"></path></svg>
@@ -77,6 +84,11 @@ const menus = [
 				<li><a class="link" href="/compare/argo-cd-and-flux/">Compare</a></li>
 			</ul>
 			<div class="actions">
+				<button class="search-open" type="button" data-search-open>
+					<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5" fill="none"></circle><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5"></path></svg>
+					<span>Search</span>
+					<kbd>⌘K</kbd>
+				</button>
 				<a class="github" href={GITHUB}>
 					<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1 0-.2-.3-1 .1-2.1 0 0 .7-.2 2.2.8a7.4 7.4 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2Z"></path></svg>
 					GitHub
@@ -115,6 +127,9 @@ const menus = [
 		padding: 1.25rem var(--gutter) 0;
 		position: relative;
 		z-index: 5;
+	}
+	.bar.docs {
+		padding-block: 0.75rem;
 	}
 	.nav {
 		position: relative;
@@ -279,6 +294,42 @@ const menus = [
 		min-height: 2.75rem;
 		font-size: 0.9375rem;
 	}
+	.search-open,
+	.search-small {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.75rem;
+		border: 1px solid var(--night-line);
+		border-radius: var(--radius-control);
+		background: none;
+		color: var(--cream-2);
+		font: inherit;
+		font-size: 0.9375rem;
+		cursor: pointer;
+	}
+	.search-open {
+		padding: 0 0.5rem 0 0.75rem;
+	}
+	.search-open:hover,
+	.search-small:hover {
+		color: var(--cream);
+		border-color: var(--haze-2);
+	}
+	.search-open kbd {
+		padding: 0.125rem 0.375rem;
+		border-radius: 6px;
+		background: rgb(255 244 214 / 0.08);
+		font-family: var(--mono);
+		font-size: 0.75rem;
+		color: var(--haze);
+	}
+	.search-small {
+		display: none;
+		justify-content: center;
+		width: 2.75rem;
+		margin-left: auto;
+	}
 	.toggle {
 		display: none;
 		margin-left: auto;
@@ -305,6 +356,13 @@ const menus = [
 		}
 		.toggle {
 			display: inline-flex;
+			margin-left: 0;
+		}
+		.search-small {
+			display: flex;
+		}
+		.search-open {
+			display: none;
 		}
 		.menu {
 			display: none;

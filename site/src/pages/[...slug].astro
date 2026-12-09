@@ -1,0 +1,19 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// One page of the docs per entry of the collection, at the URL it had with
+// Starlight: the slug of its path, with a trailing slash.
+import { getCollection, render } from 'astro:content';
+import Docs from '../layouts/Docs.astro';
+
+export async function getStaticPaths() {
+	const pages = await getCollection('docs');
+	return pages.map((page) => ({ params: { slug: page.id }, props: { page } }));
+}
+
+const { page } = Astro.props;
+const { Content, headings } = await render(page);
+---
+
+<Docs page={page} headings={headings}>
+	<Content />
+</Docs>
