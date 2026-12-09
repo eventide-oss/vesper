@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 5
     env:
       # Pinned, so that a new ShellCheck release cannot turn a pull request red
-      # on its own. Bump it here and in docs/development.md together.
+      # on its own. Bump it here and in docs/project/development.md together.
       SHELLCHECK_VERSION: v0.11.0
       # sha256sum of shellcheck-v0.11.0.linux.x86_64.tar.xz: the tag pins a
       # version, not the bytes behind it. Bump it with the version.
@@ -204,7 +204,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       # Pinned version, verified by the Go checksum database. Keep it in line
-      # with docs/development.md and the node image in hack/kind-config.yaml.
+      # with docs/project/development.md and the node image in hack/kind-config.yaml.
       - run: go install sigs.k8s.io/kind@v0.33.0
       - run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       # The runner has Docker. The cluster is discarded with the runner.

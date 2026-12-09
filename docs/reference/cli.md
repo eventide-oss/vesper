@@ -158,7 +158,7 @@ checked when it is applied.
 
 `-f` reads the `spec` of the preview from a YAML file: its components, its
 `ttl` and its `generatedSecrets`, with the fields of the
-[CRD reference](crd-reference.md). The file holds the spec only, without
+[CRD reference](crd.md). The file holds the spec only, without
 `apiVersion`, `kind` or `metadata`: the name and the namespace come from the
 command line, so the same file serves every pull request.
 

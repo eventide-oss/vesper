@@ -201,7 +201,7 @@ teaches the right habit and costs one Secret per preview.
   every namespace, because a ClusterRole cannot be limited to the namespaces
   it labels. It never lists or watches them, so no Secret of the cluster
   enters its cache, and it only ever names Secrets in the namespaces of its
-  previews. `docs/security.md` must say so. This is the largest new right
+  previews. `docs/security/README.md` must say so. This is the largest new right
   since v0.1.
 - Data does not survive a restart of a pod: the database starts again from
   its seed. The docs must say so.

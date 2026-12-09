@@ -27,7 +27,7 @@ A preview carries up to three conditions:
 
 When `Ready` is False, its reason says what blocks. The reasons are the
 constants of
-[`previewenvironment_types.go`](../api/v1alpha1/previewenvironment_types.go);
+[`previewenvironment_types.go`](../../api/v1alpha1/previewenvironment_types.go);
 the tables below cover all of them.
 
 Most commands need the namespace the operator created for the preview:
@@ -48,7 +48,7 @@ The phase summarizes the conditions in one word.
 | `Pending` | the operator is setting the preview up | wait; if it lasts more than a couple of minutes, see [`Provisioning`](#pending-provisioning) |
 | `Ready` | the application runs and is reachable | nothing, unless `Available` or `Expired` says otherwise |
 | `Failed` | a problem blocks the preview; the reason of `Ready` says which | the section for that reason |
-| `Expired` | the ttl has passed and the preview is being deleted | create it again, or [extend](cheatsheet.md#extend) the next one |
+| `Expired` | the ttl has passed and the preview is being deleted | create it again, or [extend](../reference/cheatsheet.md#extend) the next one |
 
 ## The reasons
 
@@ -241,7 +241,7 @@ kubectl logs -n vesper-system deploy/vesper-controller-manager
 ```
 
 Start it again: `make run` on a local cluster, or the install bundle of the
-release ([quickstart](quickstart.md#2-install-the-operator)).
+release ([quickstart](../get-started/quickstart.md#2-install-the-operator)).
 
 ### The preview API is missing
 
@@ -292,7 +292,7 @@ kubectl port-forward -n "$NS" svc/app 8080:80
 ```
 
 For a public address, start the operator again with `--preview-domain`, plus a
-wildcard DNS record for it ([try Vesper on a server](try-on-a-server.md)).
+wildcard DNS record for it ([try Vesper on a server](../get-started/try-on-a-server.md)).
 Each reconciliation creates the Ingress of a preview that lacks one, so the
 running previews get theirs on their next change.
 
@@ -313,9 +313,9 @@ the build you meant to run.
 
 ## Related
 
-- [Cheat sheet](cheatsheet.md): the everyday commands, including a shorter
+- [Cheat sheet](../reference/cheatsheet.md): the everyday commands, including a shorter
   version of the table above.
-- [vesperctl reference](cli.md): what each command prints, and its exit codes.
-- [Development](development.md): the local kind cluster, the flags of the
+- [vesperctl reference](../reference/cli.md): what each command prints, and its exit codes.
+- [Development](../project/development.md): the local kind cluster, the flags of the
   operator, and the finalizer in detail.
-- [Security model](security.md): why previews run unprivileged, and the quota.
+- [Security model](../security/README.md): why previews run unprivileged, and the quota.

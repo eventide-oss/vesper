@@ -20,7 +20,7 @@ comments, commit messages, issues, pull requests and documentation.
 
 ## Set up
 
-See [docs/development.md](docs/development.md) for the tools you need (Go,
+See [docs/project/development.md](docs/project/development.md) for the tools you need (Go,
 Docker, kind, kubectl) and for the local cluster (`make kind-up`).
 
 ```sh

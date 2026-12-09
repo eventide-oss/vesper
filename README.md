@@ -14,8 +14,8 @@ running copy of your application at that version, with its own URL, isolated
 from the others, and deleted automatically when its time to live (TTL) ends.
 It is an operator that runs in your cluster, and a CLI, `vesperctl`.
 
-**[Quickstart](docs/quickstart.md)** · **[Documentation](https://vesperctl.dvmnthonyy.me/)** ·
-**[Security model](docs/security.md)** · **[Contributing](CONTRIBUTING.md)**
+**[Quickstart](docs/get-started/quickstart.md)** · **[Documentation](https://vesperctl.dvmnthonyy.me/)** ·
+**[Security model](docs/security/README.md)** · **[Contributing](CONTRIBUTING.md)**
 
 ## How it works
 
@@ -25,7 +25,7 @@ It is an operator that runs in your cluster, and a CLI, `vesperctl`.
 
 Vesper does not build images: your CI builds one per pull request, and a
 `PreviewEnvironment` points at it. The operator watches these objects and does
-the rest. The [architecture](docs/architecture.md) goes through it step by
+the rest. The [architecture](docs/architecture/README.md) goes through it step by
 step.
 
 ## Quickstart
@@ -42,9 +42,9 @@ vesperctl create demo --image nginxinc/nginx-unprivileged:1.27-alpine --port 808
 vesperctl get demo      # phase, URL, expiry, conditions and events
 ```
 
-The [quickstart](docs/quickstart.md) walks through it, from installing
+The [quickstart](docs/get-started/quickstart.md) walks through it, from installing
 `vesperctl` to opening the preview in a browser, in about ten minutes. On a
-real server, with a domain and HTTPS: [try Vesper on a server](docs/try-on-a-server.md).
+real server, with a domain and HTTPS: [try Vesper on a server](docs/get-started/try-on-a-server.md).
 
 ## Why Vesper
 
@@ -56,7 +56,7 @@ isolated and does not stay forever.
 - **Isolated by default.** Each preview gets a namespace with the restricted
   Pod Security profile, a ResourceQuota, a LimitRange and a default-deny
   NetworkPolicy. A namespace is a soft boundary, though: the
-  [security model](docs/security.md) says what Vesper protects against, and
+  [security model](docs/security/README.md) says what Vesper protects against, and
   what it does not.
 - **Gone on time.** A TTL from 1 minute to 7 days; when it ends, the namespace
   and everything in it is deleted. No orphans.
@@ -67,15 +67,15 @@ isolated and does not stay forever.
 
 ## Documentation
 
-- [Quickstart](docs/quickstart.md), on kind, and [Try Vesper on a server](docs/try-on-a-server.md),
+- [Quickstart](docs/get-started/quickstart.md), on kind, and [Try Vesper on a server](docs/get-started/try-on-a-server.md),
   with k3s, a domain and HTTPS
-- [Cheat sheet](docs/cheatsheet.md): the everyday commands
-- [vesperctl reference](docs/cli.md) and [CRD reference](docs/crd-reference.md)
-- [Architecture](docs/architecture.md) and the [decision records](docs/adr/)
-- [Vesper, Argo CD and Flux](docs/gitops-tools.md): how Vesper compares, and
+- [Cheat sheet](docs/reference/cheatsheet.md): the everyday commands
+- [vesperctl reference](docs/reference/cli.md) and [CRD reference](docs/reference/crd.md)
+- [Architecture](docs/architecture/README.md) and the [decision records](docs/architecture/decisions/)
+- [Vesper, Argo CD and Flux](docs/compare/argo-cd-and-flux.md): how Vesper compares, and
   when to choose which
-- [Security model](docs/security.md) and [metrics](docs/metrics.md)
-- [Development](docs/development.md): build and run Vesper from source
+- [Security model](docs/security/README.md) and [metrics](docs/reference/metrics.md)
+- [Development](docs/project/development.md): build and run Vesper from source
 
 All the guides are listed in [docs/](docs/README.md), and published on the
 [documentation site](https://vesperctl.dvmnthonyy.me/).
@@ -115,7 +115,7 @@ How it will work under the hood:
 
 The GitHub integration is available to try from
 [v0.2.0-rc.2](https://github.com/eventide-oss/vesper/releases/tag/v0.2.0-rc.2):
-[Previews from pull requests](docs/github-integration.md) sets it up, and
+[Previews from pull requests](docs/guides/github-integration.md) sets it up, and
 [vesper-demo](https://github.com/eventide-oss/vesper-demo) shows it live.
 The rest of v0.2 is in its [milestone](https://github.com/eventide-oss/vesper/milestone/6).
 The multi-service previews are concepts, planned in the [v0.3 milestone](https://github.com/eventide-oss/vesper/milestone/7),
@@ -134,7 +134,7 @@ the shape of the API is not decided yet.
 
 [v0.1.0](https://github.com/eventide-oss/vesper/releases/tag/v0.1.0) is the
 first release. The API is `v1alpha1` and may change before v1.0. What v0.1
-covers, and how it was checked, is in the [acceptance of v0.1](docs/acceptance-v0.1.md).
+covers, and how it was checked, is in the [acceptance of v0.1](docs/project/archive/acceptance-v0.1.md).
 
 ## Contributing
 
@@ -150,4 +150,4 @@ If Vesper is useful to you, a star helps others find it.
 ## License
 
 [Apache-2.0](LICENSE). The name and the logo of Vesper are described in the
-[brand guide](docs/brand.md).
+[brand guide](docs/project/brand.md).

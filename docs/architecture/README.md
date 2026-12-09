@@ -2,8 +2,8 @@
 
 Vesper is a Kubernetes operator and a CLI. This page shows how the pieces fit
 and what happens to a preview from its creation to its deletion. The fields of
-the API are in the [CRD reference](crd-reference.md); the reasons behind the
-choices are in the [ADRs](adr/).
+the API are in the [CRD reference](../reference/crd.md); the reasons behind the
+choices are in the [ADRs](decisions/).
 
 ## The pieces
 
@@ -33,8 +33,8 @@ flowchart LR
   each preview, when the operator runs with `--preview-domain`.
 
 Previews live in the namespaces of their users; each one runs in a namespace
-of its own ([ADR-0002](adr/0002-namespace-per-preview.md),
-[ADR-0003](adr/0003-namespaced-preview-environment.md)), named after the
+of its own ([ADR-0002](decisions/0002-namespace-per-preview.md),
+[ADR-0003](decisions/0003-namespaced-preview-environment.md)), named after the
 namespace and name of the preview with a hash, for example
 `vesper-team-a-pr-42-3f9c2a1b`. The operator tracks the objects of a preview by
 labels, since an owner reference cannot point to another namespace.
@@ -68,7 +68,7 @@ flowchart TD
 - **Order matters for security.** The quota, the LimitRange and the
   NetworkPolicies exist before the Deployments, so no pod of a preview runs
   without them; if one of them fails, no Deployment is created
-  ([security model](security.md)).
+  ([security model](../security/README.md)).
 - **Restore, do not trust.** Every step compares the object with what it
   should be, and writes it back if it was changed by hand. An object that
   already matches is not written, so a reconciliation that changes nothing
@@ -77,7 +77,7 @@ flowchart TD
   reconciliation: the status says why (`ReconcileError`), and
   controller-runtime retries with a growing delay.
 - **No polling for the TTL.** The operator asks to be called back when the
-  TTL passes ([ADR-0004](adr/0004-ttl-semantics.md)); changing the TTL
+  TTL passes ([ADR-0004](decisions/0004-ttl-semantics.md)); changing the TTL
   reconciles the preview and sets a new delay.
 
 ## The life of a preview

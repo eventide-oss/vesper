@@ -14,11 +14,11 @@ logo, which is never cut out of it.
 
 | File | Use |
 | --- | --- |
-| [`images/icon.svg`](images/icon.svg) | The icon: the star at the top of its path across the night sky, over the horizon. Avatars, favicons, the site. |
-| [`images/mark.svg`](images/mark.svg) | The star alone, in Cream, on Night or Indigo: inline with text, in the CLI, as a bullet. |
-| [`images/mark-night.svg`](images/mark-night.svg) | The star alone, in Night, on a light background. |
-| [`images/banner.png`](images/banner.png) | The banner of the README. |
-| [`images/social-preview.png`](images/social-preview.png) | The preview of a link to the repository (1280×640), set in the settings of the repository. |
+| [`images/icon.svg`](../images/icon.svg) | The icon: the star at the top of its path across the night sky, over the horizon. Avatars, favicons, the site. |
+| [`images/mark.svg`](../images/mark.svg) | The star alone, in Cream, on Night or Indigo: inline with text, in the CLI, as a bullet. |
+| [`images/mark-night.svg`](../images/mark-night.svg) | The star alone, in Night, on a light background. |
+| [`images/banner.png`](../images/banner.png) | The banner of the README. |
+| [`images/social-preview.png`](../images/social-preview.png) | The preview of a link to the repository (1280×640), set in the settings of the repository. |
 
 The name is written `vesper`, in lowercase, next to the star in the logo, in
 Inter Semi Bold; and `Vesper` in sentences.

@@ -26,7 +26,7 @@ The constraints:
   come from its author, who may be a stranger when it comes from a fork.
 
 The launch of v0.1.0 brought feedback from teams running previews with Argo
-CD and Flux ([comparison](../gitops-tools.md)): a team dropped Argo CD for
+CD and Flux ([comparison](../../compare/argo-cd-and-flux.md)): a team dropped Argo CD for
 ephemeral environments because of the cost of syncing many repositories;
 another misses a time to live for pull requests that stay open; a third makes
 previews opt-in with a label. Each shapes a decision below.
