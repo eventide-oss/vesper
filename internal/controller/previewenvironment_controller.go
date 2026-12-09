@@ -182,8 +182,9 @@ func (r *PreviewEnvironmentReconciler) ensureObjects(
 			break
 		}
 	}
-	available, phase := componentsCondition(deployments, pods,
-		meta.FindStatusCondition(preview.Status.Conditions, vesperv1alpha1.ConditionAvailable))
+	available, phase, components := componentsCondition(deployments, pods,
+		meta.FindStatusCondition(preview.Status.Conditions, vesperv1alpha1.ConditionAvailable),
+		preview.Status.Components)
 	return statusUpdate{
 		namespace:   name,
 		url:         url,
@@ -192,6 +193,7 @@ func (r *PreviewEnvironmentReconciler) ensureObjects(
 		phase:       phase,
 		ready:       available,
 		available:   &available,
+		components:  components,
 	}, nil
 }
 

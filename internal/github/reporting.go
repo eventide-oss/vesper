@@ -106,6 +106,7 @@ func newReport(source *vesperv1alpha1.PreviewSource, pr PullRequest, preview *ve
 	rep.HeadSHA = preview.Annotations[AnnotationHeadSHA]
 	rep.Notice = decision.Notice
 	rep.URL = preview.Status.URL
+	rep.Components = preview.Status.Components
 	if preview.Status.ExpiresAt != nil {
 		expires := preview.Status.ExpiresAt.Time
 		rep.ExpiresAt = &expires
@@ -166,6 +167,12 @@ func reportKey(r Report) string {
 	if r.Notice != "" {
 		// Only then: the previews reported before keep their key.
 		parts = append(parts, truncate(r.Notice, 100))
+	}
+	if r.showsComponents() {
+		// Only then too: a preview of one image keeps its key.
+		for _, c := range r.Components {
+			parts = append(parts, c.Name+"="+string(componentState(c))+":"+c.Reason)
+		}
 	}
 	return strings.Join(parts, "|")
 }

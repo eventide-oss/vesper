@@ -51,6 +51,29 @@ type Report struct {
 	// Notice is a line written by the integration, shown under the preview:
 	// for example, a new commit from a fork that waits for approval.
 	Notice string
+	// Components is the state of each component of the preview, from its
+	// status. The comment shows them when there are several.
+	Components []vesperv1alpha1.ComponentStatus
+}
+
+// componentState is the word the comment shows for the state of a
+// component: Ready, Starting while its pods start, Failed otherwise.
+func componentState(c vesperv1alpha1.ComponentStatus) State {
+	switch {
+	case c.Ready:
+		return StateReady
+	case c.Reason == vesperv1alpha1.ReasonProvisioning:
+		return StateStarting
+	default:
+		return StateFailed
+	}
+}
+
+// showsComponents reports whether the comment of r has a table of its
+// components: for a preview of several components that runs or tries to.
+func (r Report) showsComponents() bool {
+	return len(r.Components) > 1 &&
+		(r.State == StateStarting || r.State == StateReady || r.State == StateFailed)
 }
 
 // DeploymentState returns the state of the GitHub deployment status of r,
@@ -112,6 +135,16 @@ func Comment(r Report) string {
 
 	if r.Reason != "" && (r.State == StateFailed || r.State == StateStopped) {
 		fmt.Fprintf(&b, "\n%s\n", escape(r.Reason))
+	}
+	if r.showsComponents() {
+		b.WriteString("\n| Component | State | Reason |\n| --- | --- | --- |\n")
+		for _, c := range r.Components {
+			reason := "—"
+			if !c.Ready && c.Reason != "" {
+				reason = escape(c.Reason + ": " + c.Message)
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s |\n", escape(c.Name), componentState(c), reason)
+		}
 	}
 	if r.Notice != "" {
 		fmt.Fprintf(&b, "\n> %s\n", r.Notice)

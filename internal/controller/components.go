@@ -92,38 +92,70 @@ func (r *PreviewEnvironmentReconciler) deleteRemovedComponents(
 	return nil
 }
 
-// componentsCondition reads the Available condition of the preview, and its
-// phase, from the Deployment of each component, in spec order.
+// componentsCondition reads the Available condition of the preview, its
+// phase, and the state of each component, from the Deployment of each
+// component, in spec order.
 //
-// With one component, it is the condition of its Deployment, as before
+// With one component, the condition is the one of its Deployment, as before
 // components existed. With several, the preview is Ready when every
 // Deployment is available; otherwise the condition is the one of the first
 // component that failed or, if none failed, of the first one not available
 // yet, its message prefixed with the name of the component.
+//
+// previous is the Available condition the preview shows, and
+// previousComponents the state of its components, if any.
 func componentsCondition(
 	deployments []*appsv1.Deployment, pods []corev1.Pod, previous *metav1.Condition,
-) (condition, vesperv1alpha1.Phase) {
+	previousComponents []vesperv1alpha1.ComponentStatus,
+) (condition, vesperv1alpha1.Phase, []vesperv1alpha1.ComponentStatus) {
+	statuses := make([]vesperv1alpha1.ComponentStatus, 0, len(deployments))
 	if len(deployments) == 1 {
-		return availableCondition(deployments[0], pods, previous)
+		c, phase := availableCondition(deployments[0], pods, previous)
+		return c, phase, append(statuses, componentStatus(deployments[0].Name, c))
 	}
-	var pending *condition
+	var failed, pending *condition
 	for _, d := range deployments {
-		c, phase := availableCondition(d, pods, previousOf(d.Name, previous))
+		c, phase := availableCondition(d, pods, previousOfComponent(d.Name, previous, previousComponents))
+		statuses = append(statuses, componentStatus(d.Name, c))
 		c.message = componentPrefix(d.Name) + c.message
-		switch phase {
-		case vesperv1alpha1.PhaseFailed:
-			return c, phase
-		case vesperv1alpha1.PhasePending:
-			if pending == nil {
-				pending = &c
-			}
+		switch {
+		case phase == vesperv1alpha1.PhaseFailed && failed == nil:
+			failed = &c
+		case phase == vesperv1alpha1.PhasePending && pending == nil:
+			pending = &c
 		}
 	}
-	if pending != nil {
-		return *pending, vesperv1alpha1.PhasePending
+	switch {
+	case failed != nil:
+		return *failed, vesperv1alpha1.PhaseFailed, statuses
+	case pending != nil:
+		return *pending, vesperv1alpha1.PhasePending, statuses
 	}
 	return condition{metav1.ConditionTrue, vesperv1alpha1.ReasonDeploymentAvailable,
-		fmt.Sprintf("%d/%d components available", len(deployments), len(deployments))}, vesperv1alpha1.PhaseReady
+		fmt.Sprintf("%d/%d components available", len(deployments), len(deployments))}, vesperv1alpha1.PhaseReady, statuses
+}
+
+// componentStatus is the state of the component name, whose Deployment has
+// the Available condition c.
+func componentStatus(name string, c condition) vesperv1alpha1.ComponentStatus {
+	if c.status == metav1.ConditionTrue {
+		return vesperv1alpha1.ComponentStatus{Name: name, Ready: true}
+	}
+	return vesperv1alpha1.ComponentStatus{Name: name, Reason: c.reason, Message: c.message}
+}
+
+// previousOfComponent returns the previous condition of the component name:
+// its entry in the status of the components if it is not ready, else the
+// Available condition of the preview if it was about this component.
+func previousOfComponent(
+	name string, previous *metav1.Condition, components []vesperv1alpha1.ComponentStatus,
+) *metav1.Condition {
+	for _, s := range components {
+		if s.Name == name && !s.Ready && s.Reason != "" {
+			return &metav1.Condition{Reason: s.Reason, Message: s.Message}
+		}
+	}
+	return previousOf(name, previous)
 }
 
 func componentPrefix(name string) string {

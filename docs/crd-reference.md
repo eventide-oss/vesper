@@ -38,6 +38,25 @@ _Appears in:_
 | `volumes` _[Volume](#volume) array_ | volumes are directories the component can write to, such as the data<br />of a database. Each one is empty when the pod starts and is deleted<br />with the pod: its data does not survive a new pod. Paths are unique.<br />The operator bounds the sum of their sizes for the whole preview. |  | MaxItems: 5 <br />Optional: \{\} <br /> |
 
 
+#### ComponentStatus
+
+
+
+ComponentStatus is the state of one component of a preview.
+
+
+
+_Appears in:_
+- [PreviewEnvironmentStatus](#previewenvironmentstatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | name of the component. |  | MaxLength: 63 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `ready` _boolean_ | ready is true when the Deployment of the component is available. |  | Required: \{\} <br /> |
+| `reason` _string_ | reason says, in one word, why the component is not ready, such as<br />Provisioning, ImagePullFailed, CrashLooping or RolloutStuck. Empty when<br />it is ready. |  | MaxLength: 1024 <br />Optional: \{\} <br /> |
+| `message` _string_ | message explains reason. Empty when the component is ready. |  | MaxLength: 32768 <br />Optional: \{\} <br /> |
+
+
 #### EnvVar
 
 
@@ -180,6 +199,7 @@ _Appears in:_
 | `expiresAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | expiresAt is when the preview will be deleted: its creation time plus<br />its ttl. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | observedGeneration is the metadata.generation of the spec this status<br />reflects. When it is lower than metadata.generation, the operator has<br />not processed the latest change yet. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | conditions describe the state of the preview in detail: "Ready" sums<br />it up, "Available" says whether its application runs, and "Expired"<br />whether its ttl has passed. Each condition has a status (True, False or<br />Unknown), a machine-readable reason and a human-readable message. |  | Optional: \{\} <br /> |
+| `components` _[ComponentStatus](#componentstatus) array_ | components is the state of each component of the preview, in spec<br />order. A preview that gives image has one component, app. |  | MaxItems: 10 <br />Optional: \{\} <br /> |
 
 
 #### PreviewSource

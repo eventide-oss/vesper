@@ -304,6 +304,44 @@ spec:
           status:
             description: status defines the observed state of PreviewEnvironment
             properties:
+              components:
+                description: |-
+                  components is the state of each component of the preview, in spec
+                  order. A preview that gives image has one component, app.
+                items:
+                  description: ComponentStatus is the state of one component of a
+                    preview.
+                  properties:
+                    message:
+                      description: message explains reason. Empty when the component
+                        is ready.
+                      maxLength: 32768
+                      type: string
+                    name:
+                      description: name of the component.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    ready:
+                      description: ready is true when the Deployment of the component
+                        is available.
+                      type: boolean
+                    reason:
+                      description: |-
+                        reason says, in one word, why the component is not ready, such as
+                        Provisioning, ImagePullFailed, CrashLooping or RolloutStuck. Empty when
+                        it is ready.
+                      maxLength: 1024
+                      type: string
+                  required:
+                  - name
+                  - ready
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               conditions:
                 description: |-
                   conditions describe the state of the preview in detail: "Ready" sums

@@ -360,6 +360,39 @@ type PreviewEnvironmentStatus struct {
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// components is the state of each component of the preview, in spec
+	// order. A preview that gives image has one component, app.
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MaxItems=10
+	// +optional
+	Components []ComponentStatus `json:"components,omitempty"`
+}
+
+// ComponentStatus is the state of one component of a preview.
+type ComponentStatus struct {
+	// name of the component.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	Name string `json:"name"`
+
+	// ready is true when the Deployment of the component is available.
+	// +required
+	Ready bool `json:"ready"`
+
+	// reason says, in one word, why the component is not ready, such as
+	// Provisioning, ImagePullFailed, CrashLooping or RolloutStuck. Empty when
+	// it is ready.
+	// +optional
+	// +kubebuilder:validation:MaxLength=1024
+	Reason string `json:"reason,omitempty"`
+
+	// message explains reason. Empty when the component is ready.
+	// +optional
+	// +kubebuilder:validation:MaxLength=32768
+	Message string `json:"message,omitempty"`
 }
 
 // +kubebuilder:object:root=true
