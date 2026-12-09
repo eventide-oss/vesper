@@ -6,6 +6,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 	"time"
 
@@ -25,21 +27,33 @@ type createOptions struct {
 	port, replicas int32
 	ttl            time.Duration
 	env            []string
-	dryRun         bool
+	// file is the path of a YAML file holding the spec, or - for stdin.
+	file   string
+	dryRun bool
 }
+
+// specFlags are the flags that describe the spec; -f replaces them all.
+var specFlags = []string{"image", "port", "replicas", "ttl", "env"}
 
 func newCreateCmd(factory clientFactory) *cobra.Command {
 	var o createOptions
 
 	cmd := &cobra.Command{
-		Use:   "create <name> --image <image>",
+		Use:   "create <name> (--image <image> | -f <file>)",
 		Short: "Create a preview environment",
 		Long: "Create a preview environment in the current namespace. The operator then\n" +
-			"runs its image in a namespace of its own; follow it with `vesperctl get`.\n\n" +
-			"vesperctl checks the form of the flags; the API server checks their\n" +
-			"values (port, replicas, ttl, image) and its errors are shown as they are.",
+			"runs it in a namespace of its own; follow it with `vesperctl get`.\n\n" +
+			"A preview of one image is described with flags. A preview of several\n" +
+			"components, such as a frontend, an API and a database, is described in a\n" +
+			"YAML file given with -f: the spec of the preview (components, ttl,\n" +
+			"generatedSecrets), without apiVersion, kind or metadata. -f - reads it from\n" +
+			"stdin. -f cannot be combined with the flags of the spec.\n\n" +
+			"vesperctl checks the form of the flags and of the file; the API server\n" +
+			"checks their values (port, replicas, ttl, image) and its errors are shown\n" +
+			"as they are.",
 		Example: "  vesperctl create pr-42 --image ghcr.io/acme/app:pr-42\n" +
 			"  vesperctl create pr-42 --image ghcr.io/acme/app:pr-42 --port 3000 --ttl 48h --env LOG_LEVEL=debug\n" +
+			"  vesperctl create pr-42 -f stack.yaml\n" +
 			"  vesperctl create pr-42 --image ghcr.io/acme/app:pr-42 --dry-run > preview.yaml",
 		Args: nameArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -53,6 +67,8 @@ func newCreateCmd(factory clientFactory) *cobra.Command {
 	f.Int32Var(&o.replicas, "replicas", 0, "number of pods to run (default 1, set by the API server)")
 	f.DurationVar(&o.ttl, "ttl", 0, "time to live, such as 2h or 90m, from the creation (default 24h)")
 	f.StringArrayVar(&o.env, "env", nil, "environment variable of the application, as KEY=VALUE (repeatable)")
+	f.StringVarP(&o.file, "file", "f", "",
+		"YAML file holding the spec of the preview, such as its components, or - for stdin")
 	f.BoolVar(&o.dryRun, "dry-run", false, "print the preview environment as YAML instead of creating it")
 	return cmd
 }
@@ -94,34 +110,15 @@ func runCreate(cmd *cobra.Command, factory clientFactory, name string, o createO
 // checks their form only; the API server checks their values. Flags that
 // were not given stay unset, so that the API server applies its defaults.
 func newPreviewObject(cmd *cobra.Command, namespace, name string, o createOptions) (*unstructured.Unstructured, error) {
-	flags := cmd.Flags()
-	if o.image == "" {
-		return nil, &usageError{errors.New("--image is required")}
+	var spec vesperv1alpha1.PreviewEnvironmentSpec
+	var err error
+	if cmd.Flags().Changed("file") {
+		spec, err = specFromFile(cmd, o.file)
+	} else {
+		spec, err = specFromFlags(cmd, o)
 	}
-	spec := vesperv1alpha1.PreviewEnvironmentSpec{Image: o.image}
-	// 0 would be dropped from the object and replaced by the default: refuse
-	// it rather than ignore it.
-	if flags.Changed("port") {
-		if o.port <= 0 {
-			return nil, &usageError{fmt.Errorf("--port must be a positive number, got %d", o.port)}
-		}
-		spec.Port = o.port
-	}
-	if flags.Changed("replicas") {
-		if o.replicas <= 0 {
-			return nil, &usageError{fmt.Errorf("--replicas must be a positive number, got %d", o.replicas)}
-		}
-		spec.Replicas = o.replicas
-	}
-	if flags.Changed("ttl") {
-		spec.TTL = &metav1.Duration{Duration: o.ttl}
-	}
-	for _, kv := range o.env {
-		key, value, ok := strings.Cut(kv, "=")
-		if !ok || key == "" {
-			return nil, &usageError{fmt.Errorf("--env must be KEY=VALUE, got %q", kv)}
-		}
-		spec.Env = append(spec.Env, vesperv1alpha1.EnvVar{Name: key, Value: value})
+	if err != nil {
+		return nil, err
 	}
 
 	preview := &vesperv1alpha1.PreviewEnvironment{
@@ -134,6 +131,91 @@ func newPreviewObject(cmd *cobra.Command, namespace, name string, o createOption
 		return nil, err
 	}
 	return &unstructured.Unstructured{Object: content}, nil
+}
+
+// specFromFile reads the spec from the YAML file path, or from stdin for -.
+// The decoding is strict: an unknown field, such as a misspelled one, is an
+// error rather than silently dropped. The values are checked by the API
+// server.
+func specFromFile(cmd *cobra.Command, path string) (vesperv1alpha1.PreviewEnvironmentSpec, error) {
+	var spec vesperv1alpha1.PreviewEnvironmentSpec
+	for _, name := range specFlags {
+		if cmd.Flags().Changed(name) {
+			return spec, &usageError{fmt.Errorf("-f cannot be combined with --%s: "+
+				"describe the whole spec in the file", name)}
+		}
+	}
+	if path == "" {
+		return spec, &usageError{errors.New("-f needs a file name, or - for stdin")}
+	}
+
+	var data []byte
+	var err error
+	if path == "-" {
+		path = "stdin"
+		data, err = io.ReadAll(cmd.InOrStdin())
+	} else {
+		data, err = os.ReadFile(path) //nolint:gosec // the path is the file the user names with -f
+	}
+	if err != nil {
+		return spec, fmt.Errorf("read the spec: %w", err)
+	}
+	if strings.TrimSpace(string(data)) == "" {
+		return spec, &invalidError{fmt.Errorf("%s is empty: it must hold the spec of the preview", path)}
+	}
+	if err := yaml.UnmarshalStrict(data, &spec); err != nil {
+		hint := ""
+		if strings.Contains(err.Error(), `"apiVersion"`) || strings.Contains(err.Error(), `"spec"`) {
+			hint = " (the file holds only the spec: the name comes from the command line)"
+		}
+		return spec, &invalidError{fmt.Errorf("%s is not a valid spec%s: %s", path, hint, yamlCause(err))}
+	}
+	return spec, nil
+}
+
+// yamlCause drops the prefixes the YAML library adds to the error, which
+// name its internal steps rather than the mistake in the file.
+func yamlCause(err error) string {
+	msg := err.Error()
+	for _, prefix := range []string{"error unmarshaling JSON: ", "while decoding JSON: ", "json: "} {
+		msg = strings.TrimPrefix(msg, prefix)
+	}
+	return msg
+}
+
+// specFromFlags builds the spec of a preview of one image from the flags.
+func specFromFlags(cmd *cobra.Command, o createOptions) (vesperv1alpha1.PreviewEnvironmentSpec, error) {
+	flags := cmd.Flags()
+	if o.image == "" {
+		return vesperv1alpha1.PreviewEnvironmentSpec{},
+			&usageError{errors.New("--image is required, or -f with a file for a preview of several components")}
+	}
+	spec := vesperv1alpha1.PreviewEnvironmentSpec{Image: o.image}
+	// 0 would be dropped from the object and replaced by the default: refuse
+	// it rather than ignore it.
+	if flags.Changed("port") {
+		if o.port <= 0 {
+			return spec, &usageError{fmt.Errorf("--port must be a positive number, got %d", o.port)}
+		}
+		spec.Port = o.port
+	}
+	if flags.Changed("replicas") {
+		if o.replicas <= 0 {
+			return spec, &usageError{fmt.Errorf("--replicas must be a positive number, got %d", o.replicas)}
+		}
+		spec.Replicas = o.replicas
+	}
+	if flags.Changed("ttl") {
+		spec.TTL = &metav1.Duration{Duration: o.ttl}
+	}
+	for _, kv := range o.env {
+		key, value, ok := strings.Cut(kv, "=")
+		if !ok || key == "" {
+			return spec, &usageError{fmt.Errorf("--env must be KEY=VALUE, got %q", kv)}
+		}
+		spec.Env = append(spec.Env, vesperv1alpha1.EnvVar{Name: key, Value: value})
+	}
+	return spec, nil
 }
 
 // createError explains the errors a user can act on.

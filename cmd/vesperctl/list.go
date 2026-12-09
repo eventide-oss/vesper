@@ -101,13 +101,15 @@ func noPreviewsMessage(namespace string) string {
 }
 
 // printPreviewTable writes one row per preview environment, in the order of
-// items. now is the reference time for the AGE column.
+// items. READY counts the ready components of each preview, 1/1 for a
+// ready preview of one image. now is the reference time for the AGE column.
 func printPreviewTable(w io.Writer, items []previewSummary, now time.Time) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NAMESPACE\tNAME\tPHASE\tAGE")
+	_, _ = fmt.Fprintln(tw, "NAMESPACE\tNAME\tPHASE\tREADY\tAGE")
 	for _, item := range items {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n",
-			item.Namespace, item.Name, orNone(item.Phase), age(item.CreatedAt, now))
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%d/%d\t%s\n",
+			item.Namespace, item.Name, orNone(item.Phase), item.readyComponents, item.totalComponents,
+			age(item.CreatedAt, now))
 	}
 	// tabwriter buffers everything: write errors surface here.
 	return tw.Flush()

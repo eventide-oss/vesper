@@ -31,10 +31,14 @@ name.
 
 ```text
 $ vesperctl list -n team-a
-NAMESPACE   NAME    PHASE    AGE
-team-a      pr-12   <none>   5m
-team-a      pr-42   Ready    90m
+NAMESPACE   NAME    PHASE    READY   AGE
+team-a      pr-12   <none>   0/1     5m
+team-a      pr-42   Ready    1/1     90m
+team-a      pr-57   Failed   2/3     3h
 ```
+
+`READY` counts the ready components of each preview: `2/3` for a stack of
+three components with one not ready, `1/1` for a ready preview of one image.
 
 With no preview environment, the table output prints a message on stderr
 and nothing on stdout. JSON and YAML always print a document:
@@ -77,6 +81,22 @@ Events:
 `<none>` marks a value that is not set yet. Environment variables may hold
 secrets: only their number is shown, in every output format.
 
+A preview of several components, created with `create -f`, shows a
+`Components` table instead of the image, port, replicas and env of the spec:
+one row per component, in the order of the spec, with its state as the
+operator reports it. `REASON` and `MESSAGE` say why a component is not ready;
+`<unknown>` means the operator has not reported the component yet.
+
+```text
+Spec:
+  TTL:       48h
+Components:
+  NAME       IMAGE                    PORT   EXPOSED   READY   REASON            MESSAGE
+  web        ghcr.io/acme/web:pr-42   3000   yes       yes     <none>            <none>
+  api        ghcr.io/acme/api:pr-42   8080   no        no      ImagePullFailed   pod api-1 cannot pull image ghcr.io/acme/api:pr-42: not found
+  postgres   postgres:17.2            5432   no        yes     <none>            <none>
+```
+
 `Events` lists the last 10 events the operator recorded about the preview,
 oldest first, as `kubectl describe` does; an event repeated by the API server
 shows its count, such as `5m (x3)`. The API server keeps events for about an
@@ -96,10 +116,12 @@ kubectl logs -n "$NS" deploy/app    # the logs of its application; -f follows th
 kubectl events -n "$NS"             # what happened there, oldest first
 ```
 
-### `vesperctl create <name> --image <image>`
+### `vesperctl create <name> (--image <image> | -f <file>)`
 
-Create a preview environment in the namespace. The operator then runs its
-image; follow it with `vesperctl get`.
+Create a preview environment in the namespace. The operator then runs it;
+follow it with `vesperctl get`. A preview of one image is described with
+flags; a stack of several components, with a file (see
+[From a file](#from-a-file)).
 
 | Flag | Meaning |
 | --- | --- |
@@ -108,6 +130,7 @@ image; follow it with `vesperctl get`.
 | `--replicas <n>` | number of pods; default `1` |
 | `--ttl <duration>` | time to live from the creation, such as `2h` or `90m`; default `24h` |
 | `--env KEY=VALUE` | environment variable of the application; repeat it for several |
+| `-f`, `--file <file>` | YAML file holding the spec of the preview, or `-` for stdin; replaces the flags above |
 | `--dry-run` | print the preview environment as YAML instead of creating it |
 
 ```text
@@ -130,6 +153,56 @@ vesperctl: the API server rejected the preview environment: spec.image: Invalid 
 `--dry-run` sends nothing to the cluster: the output can be saved and
 applied later, for example with `kubectl apply -f`. The values are only
 checked when it is applied.
+
+#### From a file
+
+`-f` reads the `spec` of the preview from a YAML file: its components, its
+`ttl` and its `generatedSecrets`, with the fields of the
+[CRD reference](crd-reference.md). The file holds the spec only, without
+`apiVersion`, `kind` or `metadata`: the name and the namespace come from the
+command line, so the same file serves every pull request.
+
+```yaml
+# stack.yaml
+ttl: 48h
+generatedSecrets: [db-password]
+components:
+  - name: web
+    image: ghcr.io/acme/web:pr-42
+    port: 3000
+    expose: true
+  - name: api
+    image: ghcr.io/acme/api:pr-42
+    env:
+      - name: DB_PASSWORD
+        valueFrom:
+          generatedSecret: db-password
+  - name: postgres
+    image: postgres:17.2
+    port: 5432
+    env:
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          generatedSecret: db-password
+```
+
+```text
+$ vesperctl create pr-42 -n team-a -f stack.yaml
+preview environment "pr-42" created in namespace "team-a"
+Follow it with: vesperctl get pr-42 -n team-a
+
+$ envsubst < stack.tmpl.yaml | vesperctl create "pr-$PR" -f -
+```
+
+`-f` cannot be combined with `--image`, `--port`, `--replicas`, `--ttl` or
+`--env`: the file describes the whole spec. `--dry-run` works with it. An
+unknown field, such as a misspelled one, is an error rather than silently
+ignored, and the values are checked by the API server, as with the flags:
+
+```text
+$ vesperctl create pr-42 -f stack.yaml
+vesperctl: stack.yaml is not a valid spec: unknown field "imgae"
+```
 
 ### `vesperctl extend <name> --by <duration>`
 
@@ -246,6 +319,7 @@ for the raw object.
 | `spec.port`, `spec.replicas` | integer | as requested; omitted when unset |
 | `spec.envCount` | integer | number of environment variables; names and values are never printed |
 | `conditions[]` | array | `type` (the main one is `Ready`), `status`, `reason`, `message`, `lastTransitionTime`, in the order the controller set them; omitted when empty |
+| `components[]` | array | for a preview of several components, one entry per component in spec order: `name`, `image`, `port`, `replicas`, `expose`, `envCount` from the spec, and `ready`, `reason`, `message` from the status (`ready` omitted until the operator reports it); omitted for a preview of one image |
 
 JSON fields keep this order. YAML keys are sorted alphabetically, as kubectl
 does.
