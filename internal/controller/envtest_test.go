@@ -4,6 +4,7 @@
 package controller
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -756,4 +757,53 @@ func TestEnvtestDeniesNewNodeAddress(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// TestEnvtestGeneratedSecrets creates previews that read generated secrets,
+// with one image and with components: the API server accepts them, and the
+// controller, which reads Secrets without its cache, creates the Secret and
+// keeps its value.
+func TestEnvtestGeneratedSecrets(t *testing.T) {
+	requireEnvtest(t)
+	single := testSpec
+	single.GeneratedSecrets = []string{"api_token"}
+	single.Env = []vesperv1alpha1.EnvVar{{Name: "API_TOKEN",
+		ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "api_token"}}}
+	stack := stackSpec()
+	stack.GeneratedSecrets = []string{"postgres-password", "session.key"}
+	stack.Components[2].Env = []vesperv1alpha1.EnvVar{{Name: "POSTGRES_PASSWORD",
+		ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "postgres-password"}}}
+
+	for name, spec := range map[string]vesperv1alpha1.PreviewEnvironmentSpec{"one image": single, "components": stack} {
+		t.Run(name, func(t *testing.T) {
+			p := createEnvPreview(t, spec)
+			var first corev1.Secret
+			eventually(t, func() error {
+				if err := p.getInPreviewNamespace(GeneratedSecretName, &first); err != nil {
+					return err
+				}
+				if len(first.Data) != len(spec.GeneratedSecrets) {
+					return fmt.Errorf("secret holds %d keys, want %d", len(first.Data), len(spec.GeneratedSecrets))
+				}
+				return nil
+			})
+			// Another reconciliation, from a change of the spec, keeps the values.
+			var preview vesperv1alpha1.PreviewEnvironment
+			if err := p.get(&preview); err != nil {
+				t.Fatal(err)
+			}
+			preview.Spec.TTL = &metav1.Duration{Duration: 48 * time.Hour}
+			if err := envClient.Update(context.Background(), &preview); err != nil {
+				t.Fatalf("update preview: %v", err)
+			}
+			p.waitForStatus(t, vesperv1alpha1.PhasePending, vesperv1alpha1.ReasonProvisioning)
+			var again corev1.Secret
+			if err := p.getInPreviewNamespace(GeneratedSecretName, &again); err != nil {
+				t.Fatal(err)
+			}
+			if !maps.EqualFunc(first.Data, again.Data, bytes.Equal) {
+				t.Error("the generated values changed after a reconciliation")
+			}
+		})
+	}
 }

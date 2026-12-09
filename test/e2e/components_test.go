@@ -73,7 +73,7 @@ func TestPreviewDatabase(t *testing.T) {
 	}
 	preview := &vesperv1alpha1.PreviewEnvironment{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns.Name, Name: "pr-db"},
-		Spec: vesperv1alpha1.PreviewEnvironmentSpec{Components: []vesperv1alpha1.Component{
+		Spec: vesperv1alpha1.PreviewEnvironmentSpec{GeneratedSecrets: []string{"postgres-password"}, Components: []vesperv1alpha1.Component{
 			{Name: "web", Image: "nginxinc/nginx-unprivileged:1.27", Port: 8080, Expose: true},
 			{
 				Name: "postgres", Image: seedImage, Port: 5432,
@@ -83,8 +83,7 @@ func TestPreviewDatabase(t *testing.T) {
 					// The volume belongs to root: postgres creates its data
 					// directory below it, as its own user.
 					{Name: "PGDATA", Value: "/var/lib/postgresql/data/pgdata"},
-					// Test only: the generated secrets of #225 give passwords.
-					{Name: "POSTGRES_HOST_AUTH_METHOD", Value: "trust"},
+					{Name: "POSTGRES_PASSWORD", ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "postgres-password"}},
 				},
 			},
 		}},
@@ -97,10 +96,15 @@ func TestPreviewDatabase(t *testing.T) {
 	waitForReady(t, c, preview)
 
 	// Available does not mean that postgres accepts connections yet: it
-	// first runs the seed on a temporary server.
+	// first runs the seed on a temporary server. The client logs in with the
+	// password the operator generated: its Secret works without the operator
+	// listing or watching Secrets.
 	query := `psql -h postgres -U postgres -tAc "SELECT name FROM seeded" | grep -qx vesper`
+	password := corev1.EnvVar{Name: "PGPASSWORD", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+		LocalObjectReference: corev1.LocalObjectReference{Name: controller.GeneratedSecretName}, Key: "postgres-password",
+	}}}
 	eventually(t, readyTimeout, func() error {
-		ok, err := runPod(t, c, previewNamespace, "postgres:17.2", postgresUser, query)
+		ok, err := runPod(t, c, previewNamespace, "postgres:17.2", postgresUser, query, password)
 		if err != nil {
 			return err
 		}
@@ -112,8 +116,9 @@ func TestPreviewDatabase(t *testing.T) {
 }
 
 // runPod runs script with sh in a pod of namespace, from image as user, and
-// reports whether it succeeded. The pod meets the restricted profile.
-func runPod(t *testing.T, c client.Client, namespace, image string, user int64, script string) (bool, error) {
+// reports whether it succeeded, with the variables env. The pod meets the
+// restricted profile.
+func runPod(t *testing.T, c client.Client, namespace, image string, user int64, script string, env ...corev1.EnvVar) (bool, error) {
 	t.Helper()
 	ctx := context.Background()
 	pod := &corev1.Pod{
@@ -130,6 +135,7 @@ func runPod(t *testing.T, c client.Client, namespace, image string, user int64, 
 				Name:    "client",
 				Image:   image,
 				Command: []string{"sh", "-c", script},
+				Env:     env,
 				SecurityContext: &corev1.SecurityContext{
 					AllowPrivilegeEscalation: ptr.To(false),
 					Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},

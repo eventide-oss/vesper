@@ -37,6 +37,7 @@ const MaxComponents = 10
 // application, or components, for several services (ADR-0008).
 // +kubebuilder:validation:XValidation:rule="has(self.image) || has(self.components)",message="give image, for one application, or components"
 // +kubebuilder:validation:XValidation:rule="!has(self.components) || (!has(self.image) && !has(self.env) && (!has(self.port) || self.port == 8080) && (!has(self.replicas) || self.replicas == 1))",message="with components, set image, port, replicas and env in each component, not at the top of spec"
+// +kubebuilder:validation:XValidation:rule="(!has(self.env) || self.env.all(e, !has(e.valueFrom) || (has(self.generatedSecrets) && e.valueFrom.generatedSecret in self.generatedSecrets))) && (!has(self.components) || self.components.all(c, !has(c.env) || c.env.all(e, !has(e.valueFrom) || (has(self.generatedSecrets) && e.valueFrom.generatedSecret in self.generatedSecrets))))",message="valueFrom.generatedSecret must name an entry of spec.generatedSecrets"
 type PreviewEnvironmentSpec struct {
 	// image is the container image to run, pinned with a tag other than
 	// "latest" or with a digest, for example ghcr.io/acme/app:pr-42 or
@@ -89,13 +90,34 @@ type PreviewEnvironmentSpec struct {
 	TTL *metav1.Duration `json:"ttl,omitempty"`
 
 	// env sets environment variables in the container. Names are unique.
-	// Values are stored in plain text in the object: do not put secrets here.
+	// Values are stored in plain text in the object: do not put secrets here;
+	// take them from generatedSecrets with valueFrom.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=64
 	Env []EnvVar `json:"env,omitempty"`
+
+	// generatedSecrets names secret values, such as a database password,
+	// that the operator generates for the preview: 32 random letters and
+	// digits each, created once and kept in the Secret generated-secrets of
+	// the preview namespace until the preview is deleted. An environment
+	// variable reads one with valueFrom.generatedSecret. No value is ever
+	// written in the spec. Names are unique keys of a Secret, such as
+	// postgres-password; at most 16.
+	// +optional
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
+	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:items:MaxLength=253
+	// +kubebuilder:validation:items:Pattern=`^[-._a-zA-Z0-9]+$`
+	// +kubebuilder:validation:items:XValidation:rule="self != '.' && self != '..'",message="a generated secret cannot be named . or .."
+	GeneratedSecrets []string `json:"generatedSecrets,omitempty"`
 }
+
+// MaxGeneratedSecrets is the most generated secrets a preview may have. Keep
+// it equal to the MaxItems marker of spec.generatedSecrets.
+const MaxGeneratedSecrets = 16
 
 // Component is one service of a preview: one image, run by a Deployment of
 // its own and reached through a Service named after it (ADR-0008).
@@ -134,7 +156,7 @@ type Component struct {
 
 	// env sets environment variables in the container of the component.
 	// Names are unique. Values are stored in plain text in the object: do not
-	// put secrets here.
+	// put secrets here; take them from spec.generatedSecrets with valueFrom.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
@@ -223,6 +245,7 @@ func (s *PreviewEnvironmentSpec) ComponentList() []Component {
 }
 
 // EnvVar is an environment variable set in the preview's container.
+// +kubebuilder:validation:XValidation:rule="!(has(self.value) && has(self.valueFrom))",message="set value or valueFrom, not both"
 type EnvVar struct {
 	// name of the variable, for example LOG_LEVEL.
 	// +required
@@ -235,6 +258,22 @@ type EnvVar struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=4096
 	Value string `json:"value,omitempty"`
+
+	// valueFrom takes the value from a secret the operator generates for the
+	// preview, instead of value.
+	// +optional
+	ValueFrom *EnvVarSource `json:"valueFrom,omitempty"`
+}
+
+// EnvVarSource is where the value of an environment variable comes from.
+type EnvVarSource struct {
+	// generatedSecret is the name of an entry of spec.generatedSecrets: the
+	// variable holds its value.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	GeneratedSecret string `json:"generatedSecret"`
 }
 
 // Phase summarizes the state of a preview in one word. The conditions hold

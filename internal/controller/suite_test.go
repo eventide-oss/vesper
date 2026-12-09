@@ -143,6 +143,7 @@ func startEnvtest() (stop func() error, err error) {
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:  scheme,
 		Cache:   cache.Options{ByObject: CacheByObject()},
+		Client:  client.Options{Cache: &client.CacheOptions{DisableFor: UncachedObjects()}},
 		Metrics: metricsserver.Options{BindAddress: metricsAddr},
 	})
 	if err != nil {
