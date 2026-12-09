@@ -32,7 +32,7 @@ the GitHub CLI. The public address over HTTPS needs a real server, and follows
 | Create and destroy an environment from a `PreviewEnvironment` | full cycle shown on a local kind cluster | ✅ the run creates, serves, updates, extends, expires and deletes previews |
 | No orphan environment | 0 Vesper namespace left after the TTL, checked by an end-to-end test | ✅ the e2e test `TestCLIExpiry` checks that the namespace is gone; the run ends with 0 namespaces labelled `app.kubernetes.io/managed-by=vesper` |
 | An idiomatic, tested Go controller | unit and envtest tests green in CI on every pull request | ✅ the `test` job runs both with `-race` on every pull request; `main` is green |
-| Understand each concept before using it | a learning journal, and an ADR per structural choice | ⚠️ six ADRs ([docs/architecture/decisions](../../architecture/decisions/)); the journal has its template only: ⏳ to write |
+| Understand each concept before using it | a learning journal, and an ADR per structural choice | ⚠️ six ADRs ([docs/project/archive/adr](adr/)); the journal has its template only: ⏳ to write |
 | A project others can join | contribution guide, 10 `good first issue`, a first external contributor | ✅ [CONTRIBUTING.md](../../../CONTRIBUTING.md), 10 open good first issues; ⏳ the first external contributions, #150 and #152, are in review and will land after v0.1.0 |
 | Prepare for the CNCF Sandbox | Apache 2.0 license and a neutral GitHub organization | ✅ [LICENSE](../../../LICENSE), SPDX headers checked in CI, organization `eventide-oss` |
 
@@ -52,7 +52,7 @@ the GitHub CLI. The public address over HTTPS needs a real server, and follows
 | --- | --- |
 | CRD `PreviewEnvironment` (`v1alpha1`): image, port, TTL, resource limits | ⚠️ image, port, replicas, env and TTL are fields; resource limits are set by the administrator with operator flags (`--quota-*`, `--default-*`), not per preview, so that a user cannot raise their own budget. Limits per team are planned with the policies of v0.4. |
 | Controller: a namespace per environment, with a Deployment, a Service, HTTP access and a ResourceQuota | ✅ plus a LimitRange and a NetworkPolicy; HTTP access through an Ingress with `--preview-domain` |
-| Guaranteed deletion: finalizer, owner references, TTL expiry | ⚠️ finalizer and TTL ✅; the objects of a preview are tracked by labels instead of owner references, because an owner reference cannot point to another namespace ([ADR-0002](../../architecture/decisions/0002-namespace-per-preview.md)); deleting the preview namespace deletes them |
+| Guaranteed deletion: finalizer, owner references, TTL expiry | ⚠️ finalizer and TTL ✅; the objects of a preview are tracked by labels instead of owner references, because an owner reference cannot point to another namespace ([ADR-0002](adr/0002-namespace-per-preview.md)); deleting the preview namespace deletes them |
 | Readable status: conditions and Kubernetes events | ✅ conditions `Ready`, `Available`, `Expired` with reasons, and events at each change |
 | CLI `vesperctl`: `create`, `list`, `get`, `extend`, `delete` | ✅ all five, with table, JSON and YAML output and documented exit codes (1 for a missing preview, 2 for a usage error) |
 | Basic metrics exposed by the controller | ✅ `vesper_previews_active` per phase and `vesper_previews_expired_total`; 401 without a token |
