@@ -76,7 +76,11 @@ git push --force-with-lease
 
 ## Before you push
 
-- Run `make vet`, `make test` and `make lint`.
+- Run `go build ./...`, `go vet ./...` and the tests of the packages you
+  changed (`go test -race ./internal/<pkg>/...`), plus `make verify-generated`
+  if you changed `api/` or RBAC markers. CI runs the full suite (`make test`,
+  `make lint`, govulncheck, integration and e2e) on your pull request; mark it
+  ready once CI is green.
 - Go through the [security checklist](.claude/skills/security-review/SKILL.md).
   It matters here: Vesper creates workloads for users inside a shared cluster.
 - Never commit secrets, kubeconfigs, `.env` files or build artifacts.

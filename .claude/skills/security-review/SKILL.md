@@ -9,6 +9,12 @@ Run this checklist before every `git push` and before marking a pull request
 ready. If an item fails or you are unsure, stop and tell a maintainer. Do not
 push.
 
+Some items are automated checks that CI runs on every pull request
+(`.github/workflows/ci.yml`). They are marked **(CI)**: before the push, you
+do the manual items; before marking the pull request ready, you read the
+result of the CI job and report it. Do not run them locally unless you debug a
+failure of that job.
+
 Vesper creates workloads on behalf of users inside a shared cluster. Least
 privilege and isolation are core requirements here, not extras.
 
@@ -29,9 +35,9 @@ privilege and isolation are core requirements here, not extras.
 ## 2. Dependencies
 
 - [ ] `go mod tidy` leaves no diff and `go mod verify` passes.
-- [ ] `govulncheck ./...` reports no affected vulnerabilities. Install with
-      `go install golang.org/x/vuln/cmd/govulncheck@latest`. Informational
-      findings (vulnerable code not called) are noted in the pull request.
+- [ ] **(CI)** The `vulncheck` job (`govulncheck ./...`) reports no affected
+      vulnerabilities. Informational findings (vulnerable code not called)
+      are noted in the pull request.
 - [ ] Every new dependency is justified in the pull request: license compatible
       with Apache-2.0, actively maintained, and really needed (prefer the
       standard library).
@@ -39,8 +45,10 @@ privilege and isolation are core requirements here, not extras.
 
 ## 3. Go code
 
-- [ ] `go vet ./...` and `golangci-lint run` are clean (with `gosec` enabled).
-- [ ] `go test -race ./...` passes.
+- [ ] `go vet ./...` is clean locally; **(CI)** the `lint` job
+      (`golangci-lint`, with `gosec` enabled) is green.
+- [ ] The tests of the changed packages pass locally with `-race`; **(CI)**
+      the `test` job (`make test`, every package, with `-race`) is green.
 - [ ] Every error is handled or wrapped (`%w`). No panic on user input.
 - [ ] No `InsecureSkipVerify`, no MD5 or SHA-1 for security purposes, and
       `crypto/rand` (not `math/rand`) for anything secret.
@@ -66,7 +74,7 @@ privilege and isolation are core requirements here, not extras.
 - [ ] Prefer namespaced `Role`; use `ClusterRole` only for what must be
       cluster-wide (for example, creating namespaces).
 - [ ] Manifests are regenerated (`make manifests`) and the generated RBAC diff
-      is reviewed.
+      is reviewed; **(CI)** the `generated` job is green.
 - [ ] No access to `Secrets` unless a feature requires it.
 
 ## 6. Isolation of the environments Vesper creates
@@ -119,7 +127,8 @@ privilege and isolation are core requirements here, not extras.
 - Never report a vulnerability in a public issue or pull request. Follow
   `SECURITY.md` once it exists, or use a private GitHub security advisory.
 - At the end of the review, write in the pull request: "Security review:
-  passed", or list each exception with its justification.
+  passed", or list each exception with its justification. Write it once the
+  **(CI)** items are green, and quote the `vulncheck` findings, if any.
 
 ## References
 

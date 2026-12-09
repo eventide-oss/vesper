@@ -101,14 +101,40 @@ Co-authored-by: Antoine Mahassadi <127432580+damnthonyy@users.noreply.github.com
   invent a label; if none fits, ask a maintainer.
 - **Draft first.** Open as draft; mark ready only when CI is green and the
   checklist is complete.
-- **Before every push:** run the project checks (`make test` and `make lint`
-  once they exist; until then `go vet ./...` and `go test -race ./...`), then
-  run `.claude/skills/security-review/SKILL.md`.
+- **Before every push:** run the fast checks of section 5, then run
+  `.claude/skills/security-review/SKILL.md`. CI runs the full suite on the
+  pull request: do not repeat it locally.
 - **Merging** is done by a maintainer, with a squash merge. Agents never merge.
 
-## 5. Never
+## 5. Checks: local and CI
+
+Every check runs once: the fast ones on your machine before you push, the
+full suite in CI on the pull request. Running the full suite locally on every
+push compiles the whole module and starts a `kube-apiserver` and an `etcd` per
+run, and CI repeats it anyway.
+
+**Before every push (local, a few seconds to a minute):**
+
+- `go build ./...` and `go vet ./...`.
+- The tests of the packages you changed: `go test -race ./internal/<pkg>/...`.
+  A plain `go test` skips the envtest tests; run them with `make test` only
+  when you changed the controller's interaction with the API server.
+- `make verify-generated` when you changed `api/`, kubebuilder markers or RBAC.
+
+**In CI, on the pull request (`.github/workflows/ci.yml`):** `test`
+(`make test`, every package, with `-race` and envtest), `lint`, `generated`,
+`vulncheck`, `integration`, `e2e`, `dco` and CodeQL. Open the pull request as a
+draft, read the result of these jobs, fix what fails, and mark the pull
+request ready only when they are all green.
+
+**Run the full suite locally** only to reproduce or debug a CI failure, or for
+a change CI cannot test. If a run is interrupted, stop the `kube-apiserver`
+and `etcd` processes it left behind.
+
+## 6. Never
 
 - Never push to `main` or force-push a shared branch.
 - Never mix unrelated changes in one pull request.
-- Never skip hooks (`--no-verify`) or checks.
+- Never skip hooks (`--no-verify`) or checks, and never mark a pull request
+  ready while a CI job fails.
 - Never commit secrets, kubeconfigs, `.env` files or build artifacts.
