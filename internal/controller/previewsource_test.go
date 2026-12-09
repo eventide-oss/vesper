@@ -43,6 +43,26 @@ func withStack(f func(*vesperv1alpha1.PreviewSourceSpec)) func(*vesperv1alpha1.P
 	return func(s *vesperv1alpha1.PreviewSourceSpec) { stack(s); f(s) }
 }
 
+// withSecrets is withStack with a generated database password, which the
+// api and postgres components read, then f, if any.
+func withSecrets(f func(*vesperv1alpha1.PreviewSourceSpec)) func(*vesperv1alpha1.PreviewSourceSpec) {
+	return withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+		s.Defaults.GeneratedSecrets = []string{"postgres-password"}
+		s.Defaults.Components[1].Env = fromGeneratedSecret("DB_PASSWORD", "postgres-password")
+		s.Defaults.Components[2].Env = fromGeneratedSecret("POSTGRES_PASSWORD", "postgres-password")
+		if f != nil {
+			f(s)
+		}
+	})
+}
+
+// fromGeneratedSecret returns an env of one variable, name, that reads the
+// generated secret secret.
+func fromGeneratedSecret(name, secret string) []vesperv1alpha1.EnvVar {
+	return []vesperv1alpha1.EnvVar{{Name: name,
+		ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: secret}}}
+}
+
 // createSource creates a PreviewSource named name, and deletes it at the end
 // of the test: it is cluster-scoped, so names must not collide between tests.
 func createSource(t *testing.T, name string, spec vesperv1alpha1.PreviewSourceSpec) (*vesperv1alpha1.PreviewSource, error) {
@@ -104,6 +124,7 @@ func TestEnvtestPreviewSourceAccepts(t *testing.T) {
 		{"components with a fixed image per pull request", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
 			s.Defaults.Components[2].Image = "ghcr.io/acme/seed:pr-{{number}}"
 		})},
+		{"components with generated secrets", withSecrets(nil)},
 	}
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -192,10 +213,30 @@ func TestEnvtestPreviewSourceValidation(t *testing.T) {
 		{"components with a default env", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
 			s.Defaults.Env = []vesperv1alpha1.EnvVar{{Name: "APP_ENV"}}
 		}), "in each component"},
-		{"component env from a generated secret", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
-			s.Defaults.Components[1].Env = []vesperv1alpha1.EnvVar{{Name: "DB_PASSWORD",
-				ValueFrom: &vesperv1alpha1.EnvVarSource{GeneratedSecret: "postgres-password"}}}
-		}), "valueFrom is not supported"},
+		{"component env from an undeclared generated secret", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[1].Env = fromGeneratedSecret("DB_PASSWORD", "postgres-password")
+		}), "must name an entry of defaults.generatedSecrets"},
+		{"component env from another generated secret", "", withSecrets(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.Components[1].Env = fromGeneratedSecret("SESSION_KEY", "session-key")
+		}), "must name an entry of defaults.generatedSecrets"},
+		{"duplicate generated secrets", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.GeneratedSecrets = []string{"password", "password"}
+		}), "spec.defaults.generatedSecrets[1]"},
+		{"too many generated secrets", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			for i := range vesperv1alpha1.MaxGeneratedSecrets + 1 {
+				s.Defaults.GeneratedSecrets = append(s.Defaults.GeneratedSecrets, fmt.Sprintf("secret-%d", i))
+			}
+		}), "spec.defaults.generatedSecrets"},
+		{"generated secret with a slash", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.GeneratedSecrets = []string{"db/password"}
+		}), "spec.defaults.generatedSecrets[0]"},
+		{"generated secret named ..", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.GeneratedSecrets = []string{".."}
+		}), "cannot be named . or .."},
+		{"default env from a generated secret", "", func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.GeneratedSecrets = []string{"postgres-password"}
+			s.Defaults.Env = fromGeneratedSecret("DB_PASSWORD", "postgres-password")
+		}, "valueFrom is not supported"},
 		{"name over 40 characters", strings.Repeat("a", 41), nil, "at most 40"},
 		{"name with a dot", "acme.app", nil, "at most 40"},
 	}

@@ -94,7 +94,8 @@ spec:
                           description: |-
                             env sets environment variables in the container of the component.
                             Their values are readable by anyone who can read this source: no
-                            secrets. valueFrom is not supported here.
+                            secrets. A secret comes from defaults.generatedSecrets, with
+                            valueFrom.generatedSecret.
                           items:
                             description: EnvVar is an environment variable set in
                               the preview's container.
@@ -136,9 +137,6 @@ spec:
                           x-kubernetes-list-map-keys:
                           - name
                           x-kubernetes-list-type: map
-                          x-kubernetes-validations:
-                          - message: valueFrom is not supported in the env of a source
-                            rule: self.all(e, !has(e.valueFrom))
                         expose:
                           description: |-
                             expose gives this component the URL of the preview. Exactly one
@@ -251,7 +249,8 @@ spec:
                     description: |-
                       env are environment variables given to each preview. Their values are
                       readable by anyone who can read this source: no secrets. valueFrom is
-                      not supported here.
+                      not supported here: secrets go in the env of components, from
+                      generatedSecrets.
                     items:
                       description: EnvVar is an environment variable set in the preview's
                         container.
@@ -296,6 +295,27 @@ spec:
                     x-kubernetes-validations:
                     - message: valueFrom is not supported in the env of a source
                       rule: self.all(e, !has(e.valueFrom))
+                  generatedSecrets:
+                    description: |-
+                      generatedSecrets names secret values, such as a database password,
+                      that the operator generates for each preview of this source, as
+                      spec.generatedSecrets of a PreviewEnvironment: created once per
+                      preview, kept across its commits, and deleted with it. The env of a
+                      component reads one with valueFrom.generatedSecret. Only the names
+                      are in the source; no value is ever written in it, in the pull
+                      request or in its comment. Names are unique keys of a Secret, such as
+                      postgres-password; at most 16.
+                    items:
+                      maxLength: 253
+                      minLength: 1
+                      pattern: ^[-._a-zA-Z0-9]+$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a generated secret cannot be named . or ..
+                        rule: self != '.' && self != '..'
+                    maxItems: 16
+                    type: array
+                    x-kubernetes-list-type: set
                   port:
                     default: 8080
                     description: port is the port the application listens on, inside
@@ -329,6 +349,10 @@ spec:
                   rule: '!has(self.components) || (!has(self.env) && (!has(self.port)
                     || self.port == 8080) && (!has(self.replicas) || self.replicas
                     == 1))'
+                - message: valueFrom.generatedSecret must name an entry of defaults.generatedSecrets
+                  rule: '!has(self.components) || self.components.all(c, !has(c.env)
+                    || c.env.all(e, !has(e.valueFrom) || (has(self.generatedSecrets)
+                    && e.valueFrom.generatedSecret in self.generatedSecrets)))'
               forkPullRequests:
                 default: Deny
                 description: |-

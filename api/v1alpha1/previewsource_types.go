@@ -101,6 +101,7 @@ type PreviewSourceSpec struct {
 // PreviewDefaults are the settings of the previews of a source, with the
 // bounds of a PreviewEnvironment.
 // +kubebuilder:validation:XValidation:rule="!has(self.components) || (!has(self.env) && (!has(self.port) || self.port == 8080) && (!has(self.replicas) || self.replicas == 1))",message="with components, set port, replicas and env in each component, not in defaults"
+// +kubebuilder:validation:XValidation:rule="!has(self.components) || self.components.all(c, !has(c.env) || c.env.all(e, !has(e.valueFrom) || (has(self.generatedSecrets) && e.valueFrom.generatedSecret in self.generatedSecrets)))",message="valueFrom.generatedSecret must name an entry of defaults.generatedSecrets"
 type PreviewDefaults struct {
 	// components are the services of each preview, as in a
 	// PreviewEnvironment, with an image template each instead of an image.
@@ -115,6 +116,22 @@ type PreviewDefaults struct {
 	// +kubebuilder:validation:XValidation:rule="self.exists(c, c.image.contains('{{sha}}'))",message="at least one component image must contain {{sha}}, so that the preview follows the commits of the pull request"
 	Components []ComponentTemplate `json:"components,omitempty"`
 
+	// generatedSecrets names secret values, such as a database password,
+	// that the operator generates for each preview of this source, as
+	// spec.generatedSecrets of a PreviewEnvironment: created once per
+	// preview, kept across its commits, and deleted with it. The env of a
+	// component reads one with valueFrom.generatedSecret. Only the names
+	// are in the source; no value is ever written in it, in the pull
+	// request or in its comment. Names are unique keys of a Secret, such as
+	// postgres-password; at most 16.
+	// +optional
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
+	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:items:MaxLength=253
+	// +kubebuilder:validation:items:Pattern=`^[-._a-zA-Z0-9]+$`
+	// +kubebuilder:validation:items:XValidation:rule="self != '.' && self != '..'",message="a generated secret cannot be named . or .."
+	GeneratedSecrets []string `json:"generatedSecrets,omitempty"`
 
 	// port is the port the application listens on, inside its container.
 	// +optional
@@ -140,7 +157,8 @@ type PreviewDefaults struct {
 
 	// env are environment variables given to each preview. Their values are
 	// readable by anyone who can read this source: no secrets. valueFrom is
-	// not supported here.
+	// not supported here: secrets go in the env of components, from
+	// generatedSecrets.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
@@ -191,12 +209,12 @@ type ComponentTemplate struct {
 
 	// env sets environment variables in the container of the component.
 	// Their values are readable by anyone who can read this source: no
-	// secrets. valueFrom is not supported here.
+	// secrets. A secret comes from defaults.generatedSecrets, with
+	// valueFrom.generatedSecret.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=64
-	// +kubebuilder:validation:XValidation:rule="self.all(e, !has(e.valueFrom))",message="valueFrom is not supported in the env of a source"
 	Env []EnvVar `json:"env,omitempty"`
 
 	// expose gives this component the URL of the preview. Exactly one

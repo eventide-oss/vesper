@@ -63,7 +63,7 @@ kubectl get previewsources
 | `namespace` | yes | where the `PreviewEnvironment` objects of the source are created; each preview still runs in a namespace of its own |
 | `trigger` | no | `All` (default) or `Label`, see below |
 | `forkPullRequests` | no | `Deny` (default) or `RequireLabel`, see below |
-| `defaults` | no | the port, replicas, TTL and environment of the previews, or their components, with the bounds of a `PreviewEnvironment` |
+| `defaults` | no | the port, replicas, TTL and environment of the previews, or their components and [generated secrets](#generated-secrets), with the bounds of a `PreviewEnvironment` |
 
 Every field is described in the [CRD reference](crd-reference.md).
 
@@ -102,6 +102,8 @@ spec:
   namespace: previews-acme
   defaults:
     ttl: 24h
+    generatedSecrets:
+      - postgres-password
     components:
       - name: web
         image: ghcr.io/acme/shop-web:pr-{{number}}-{{sha}}
@@ -113,9 +115,19 @@ spec:
       - name: api
         image: ghcr.io/acme/shop-api:pr-{{number}}-{{sha}}
         port: 8080
+        env:
+          - name: DATABASE_HOST
+            value: postgres
+          - name: DATABASE_PASSWORD
+            valueFrom:
+              generatedSecret: postgres-password
       - name: postgres
         image: postgres:17.2
         port: 5432
+        env:
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              generatedSecret: postgres-password
         runAsUser: 999
         volumes:
           - path: /var/lib/postgresql/data
@@ -131,6 +143,23 @@ spec:
   `expose: true`: it gets the URL of the preview.
 - Set `port`, `replicas` and `env` in each component, not in `defaults`.
 - A source gives `image` or `defaults.components`, not both.
+
+#### Generated secrets
+
+In the example, the API reads the password of its database, and no one
+writes it: `defaults.generatedSecrets` names `postgres-password`, and each
+preview gets a value of its own, 32 random letters and digits, as with
+`spec.generatedSecrets` of a `PreviewEnvironment` ([databases](databases.md)).
+
+- The source holds only the name. The value is never in the source, the pull
+  request, its comment or the `PreviewEnvironment`: the operator generates it
+  in the Secret `generated-secrets` of the preview namespace.
+- It is generated once per preview: a new commit keeps it, so the database
+  keeps its data. It is deleted with the preview.
+- The `env` of a component reads it with `valueFrom.generatedSecret`, which
+  must name an entry of `defaults.generatedSecrets`. Names are unique keys
+  of a Secret, such as `postgres-password`; at most 16.
+- `valueFrom` works only in the `env` of components, not in `defaults.env`.
 
 `buildWorkflow` builds **every** image of a commit before it succeeds: once a
 run succeeds on a commit, every component with `{{sha}}` moves to that commit
@@ -193,7 +222,8 @@ documents a safe way to build them
 new commit resets the TTL of a preview, up to 7 days in all.
 
 The environment variables are readable by anyone who can read the source: do
-not put secrets in them.
+not put secrets in them. Take secrets from
+[generated secrets](#generated-secrets) instead.
 
 ## One source per repository
 
