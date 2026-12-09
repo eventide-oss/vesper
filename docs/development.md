@@ -863,7 +863,7 @@ curl -i -X POST -H 'Content-Type: application/json' -H 'X-GitHub-Event: ping' \
 ## Documentation site
 
 The pages of `docs/` are also published as a site, at
-<https://eventide-oss.github.io/vesper/>. `docs/` stays the only source: the
+<https://vesperctl.dvmnthonyy.me/>. `docs/` stays the only source: the
 site in `site/` is built with [Astro Starlight](https://starlight.astro.build/),
 and `site/scripts/sync-docs.mjs` translates `docs/` for it at each build. The
 first heading of a page becomes its title, links between pages become links of
@@ -877,7 +877,7 @@ Run it locally, with Node 22.23.4 or later:
 ```sh
 cd site
 npm ci --ignore-scripts
-npm run dev      # http://localhost:4321/vesper/, reloads on change of site/
+npm run dev      # http://localhost:4321/, reloads on change of site/
 npm run build    # the site in site/dist, then a check of its internal links
 ```
 
@@ -886,3 +886,17 @@ npm run build    # the site in site/dist, then a check of its internal links
 `site/astro.config.mjs`. The workflow `.github/workflows/docs.yml` builds the
 site on every pull request that touches `docs/` or `site/`, and publishes it
 from `main`.
+
+The site is served at the root of its own domain, so it has no `base`
+path: links inside it start with `/`. The domain is set outside the
+repository, once, by a maintainer:
+
+- in the DNS of `dvmnthonyy.me`, a `CNAME` record `vesperctl` →
+  `eventide-oss.github.io`, **DNS only** (not proxied: GitHub issues the
+  certificate, and it must see its own servers);
+- in **Settings → Pages**, the custom domain `vesperctl.dvmnthonyy.me`, then
+  **Enforce HTTPS** once GitHub has issued the certificate.
+
+GitHub then redirects `https://eventide-oss.github.io/vesper/` to the new
+address. To change the domain, change both, and `site` in
+`site/astro.config.mjs`.

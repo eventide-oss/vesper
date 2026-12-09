@@ -5,8 +5,8 @@ import mermaid from 'astro-mermaid';
 
 // The pages come from docs/, translated by scripts/sync-docs.mjs.
 export default defineConfig({
-	site: 'https://eventide-oss.github.io',
-	base: '/vesper',
+	// Served at the root of its own domain: see docs/development.md.
+	site: 'https://vesperctl.dvmnthonyy.me',
 	trailingSlash: 'always',
 	integrations: [
 		// Before Starlight, so that its code blocks are left to Mermaid.

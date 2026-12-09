@@ -9,7 +9,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = '/vesper/';
+const BASE = '/';
 const dist = resolve(fileURLToPath(import.meta.url), '../../dist');
 
 async function files(dir) {
@@ -36,7 +36,8 @@ for (const page of pages) {
 	const from = BASE + relative(dist, page).split(sep).join('/');
 	const html = await readFile(page, 'utf8');
 	for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
-		if (!href.startsWith(BASE)) continue;
+		// Internal links only; //host/path is an external link without its scheme.
+		if (!href.startsWith(BASE) || href.startsWith('//')) continue;
 		const [path, anchor] = href.split('#');
 		const target = path.endsWith('/') ? `${path}index.html` : path;
 		if (!known.has(target)) broken.push(`${from}: ${href} (no such page or file)`);
