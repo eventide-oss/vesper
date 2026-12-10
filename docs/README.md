@@ -17,6 +17,9 @@ from a first preview to the design of the operator.
 - [Previews from pull requests](guides/github-integration.md): the GitHub
   integration, from the GitHub App to a preview on each pull request, with
   [an example workflow](../examples/github-actions/preview.yml).
+- [Run a stack in a preview](guides/multi-service.md): a frontend, an API
+  and a database in one preview, from the build workflow to the pull
+  request, as in vesper-demo.
 - [Databases in a preview](guides/databases.md): run a database as a
   component, with its user, a volume and seed data from its image.
 - [Install with Flux or Argo CD](guides/gitops.md): keep Vesper and its

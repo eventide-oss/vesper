@@ -47,6 +47,14 @@ go run ./cmd --preview-domain=preview.localtest.me --quota-pods=1
 Optional: `--ttl 2h` (lifetime, 24h by default, 168h at most), `--replicas 2`,
 `--env KEY=VALUE` (repeat it), `--dry-run` (print the YAML, create nothing).
 
+A stack of several components, a frontend, an API and a database, comes from
+a file that holds the `spec` of the preview
+([Run a stack in a preview](../guides/multi-service.md)):
+
+```sh
+./bin/vesperctl create demo -f stack.yaml
+```
+
 ## Follow
 
 ```sh

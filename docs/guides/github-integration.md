@@ -286,6 +286,8 @@ kubectl get previewsources
 
 `image` must match the tag the workflow pushes, and `buildWorkflow` its file
 name. [Allow a repository](../reference/preview-sources.md) describes every field.
+For a frontend, an API and a database in each preview, see
+[Run a stack in a preview](multi-service.md).
 
 ### B5. Open a pull request
 
