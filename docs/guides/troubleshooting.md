@@ -165,6 +165,23 @@ Lower the `sizeLimit` of the volumes, or the `replicas` of a component that
 has volumes; or raise `--max-volumes-size` on the operator and restart it.
 See [databases in a preview](databases.md#give-it-a-volume).
 
+### Failed `ImagePullSecretInvalid`
+
+`spec.imagePullSecret` names a Secret the operator will not copy into the
+preview. The message names the Secret and says why: it does not exist in the
+namespace of the preview, it is not of type `kubernetes.io/dockerconfigjson`,
+it has no `.dockerconfigjson`, or it does not carry the label
+`vesper.eventide.dev/image-pull: "true"`. The operator creates no pod until
+the Secret can be used, and deletes the copy if the source stops qualifying.
+
+```sh
+kubectl get secret -n team-a registry-acme --show-labels
+kubectl label secret -n team-a registry-acme vesper.eventide.dev/image-pull=true
+```
+
+The preview recovers at its next reconciliation, at most 10 minutes later, or
+at once on a change of its spec.
+
 ### Failed `NamespaceConflict`
 
 The namespace the preview needs exists, and Vesper did not create it for this

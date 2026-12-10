@@ -102,6 +102,11 @@ func (r *PreviewEnvironmentReconciler) Reconcile(ctx context.Context, req ctrl.R
 	// Come back when the ttl passes, rather than polling (ADR-0004). A change
 	// of spec.ttl reconciles the preview again and computes a new delay.
 	result := ctrl.Result{RequeueAfter: expiry.Sub(now)}
+	// The operator does not watch Secrets: it reads the source of a pull
+	// Secret again at least this often, so that a rotation reaches the copy.
+	if preview.Spec.ImagePullSecret != "" {
+		result.RequeueAfter = min(result.RequeueAfter, pullSecretResync)
+	}
 
 	update, err := r.ensureObjects(ctx, &preview, expiry)
 	if err != nil {
@@ -165,6 +170,19 @@ func (r *PreviewEnvironmentReconciler) ensureObjects(
 	// Before the components: their pods read the Secret when they start.
 	if err := r.ensureGeneratedSecrets(ctx, preview, name); err != nil {
 		return partial, err
+	}
+	// Before the components too: a Secret that cannot be used fails the
+	// preview before its pods are created or changed.
+	problem, err := r.ensureImagePullSecret(ctx, preview, name)
+	if err != nil {
+		return partial, err
+	}
+	if problem != "" {
+		invalid := condition{metav1.ConditionFalse, vesperv1alpha1.ReasonImagePullSecretInvalid, problem}
+		return statusUpdate{
+			namespace: name, expiresAt: expiry, phase: vesperv1alpha1.PhaseFailed,
+			ready: invalid, available: &invalid,
+		}, nil
 	}
 	deployments, err := r.ensureComponents(ctx, preview, name)
 	if err != nil {

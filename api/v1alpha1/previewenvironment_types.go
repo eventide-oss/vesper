@@ -354,6 +354,11 @@ const (
 	// replicas of their components, take more disk than the operator allows
 	// (Ready, Available).
 	ReasonVolumesTooLarge = "VolumesTooLarge"
+	// ReasonImagePullSecretInvalid means spec.imagePullSecret names a Secret
+	// that is missing, not of type kubernetes.io/dockerconfigjson, or
+	// without the label vesper.eventide.dev/image-pull: "true" (Ready,
+	// Available).
+	ReasonImagePullSecretInvalid = "ImagePullSecretInvalid"
 	// ReasonExpired means the ttl of the preview has passed: it is being
 	// deleted (Ready).
 	ReasonExpired = "Expired"

@@ -785,6 +785,65 @@ func TestEnvtestDeniesNewNodeAddress(t *testing.T) {
 	})
 }
 
+// TestEnvtestImagePullSecret copies a pull Secret into a preview against a
+// real API server, which checks the type of Secrets, and fails a preview
+// whose Secret did not opt in.
+func TestEnvtestImagePullSecret(t *testing.T) {
+	requireEnvtest(t)
+	for name, labels := range map[string]map[string]string{
+		"opted in":   {LabelImagePull: "true"},
+		"no opt-in": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := envPreview{namespace: newUserNamespace(t), name: "pr-42"}
+			p.previewNamespace = NamespaceName(p.namespace, p.name)
+			src := &corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{Namespace: p.namespace, Name: "registry-acme", Labels: labels},
+				Type:       corev1.SecretTypeDockerConfigJson,
+				Data:       map[string][]byte{corev1.DockerConfigJsonKey: []byte(`{"auths":{"ghcr.io":{"auth":"eDp5"}}}`)},
+			}
+			if err := envClient.Create(context.Background(), src); err != nil {
+				t.Fatalf("create source secret: %v", err)
+			}
+			spec := stackSpec()
+			spec.ImagePullSecret = "registry-acme"
+			preview := &vesperv1alpha1.PreviewEnvironment{
+				ObjectMeta: metav1.ObjectMeta{Namespace: p.namespace, Name: p.name},
+				Spec:       spec,
+			}
+			if err := envClient.Create(context.Background(), preview); err != nil {
+				t.Fatalf("create preview: %v", err)
+			}
+
+			if labels == nil {
+				p.waitForStatus(t, vesperv1alpha1.PhaseFailed, vesperv1alpha1.ReasonImagePullSecretInvalid)
+				var copied corev1.Secret
+				if err := p.getInPreviewNamespace(ImagePullSecretName, &copied); !apierrors.IsNotFound(err) {
+					t.Errorf("get copy: %v, want NotFound", err)
+				}
+				return
+			}
+			eventually(t, func() error {
+				var copied corev1.Secret
+				if err := p.getInPreviewNamespace(ImagePullSecretName, &copied); err != nil {
+					return err
+				}
+				if copied.Type != corev1.SecretTypeDockerConfigJson {
+					return fmt.Errorf("type %q", copied.Type)
+				}
+				var d appsv1.Deployment
+				if err := p.getInPreviewNamespace("web", &d); err != nil {
+					return err
+				}
+				if s := d.Spec.Template.Spec.ImagePullSecrets; len(s) != 1 || s[0].Name != ImagePullSecretName {
+					return fmt.Errorf("imagePullSecrets = %v", s)
+				}
+				return nil
+			})
+		})
+	}
+}
+
 // TestEnvtestGeneratedSecrets creates previews that read generated secrets,
 // with one image and with components: the API server accepts them, and the
 // controller, which reads Secrets without its cache, creates the Secret and
