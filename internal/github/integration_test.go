@@ -201,7 +201,7 @@ func TestIntegration(t *testing.T) {
 	waitForGitHub("a successful deployment with the URL", func() bool {
 		ds := gh.Deployments("acme/app")
 		return lastState() == "success" && ds[len(ds)-1].Statuses[len(ds[len(ds)-1].Statuses)-1].EnvironmentURL != "" &&
-			strings.Contains(comment(), "Visit preview")
+			strings.Contains(comment(), "(https://acme-app-pr-43.preview.example.com)")
 	})
 
 	// A new commit. As on a real server (#184), the API still reports its run
