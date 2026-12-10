@@ -209,10 +209,11 @@ limited to the namespaces of previews. What bounds it:
 - The operator has no `list` or `watch` on Secrets, and its client reads
   Secrets from the API server, without a cache: no Secret of the cluster is
   ever held in its memory.
-- It only ever names one Secret, `generated-secrets`, in the namespace of a
-  preview; it changes or deletes it only if it carries the labels of the
-  preview, and deletes it with a precondition on its UID. A Secret of that
-  name it did not create is left untouched, and the preview fails.
+- In the namespace of a preview, it only ever names two Secrets,
+  `generated-secrets` and `image-pull` (below); it changes or deletes them
+  only if they carry the labels of the preview, and deletes them with a
+  precondition on their UID. A Secret of those names it did not create is
+  left untouched, and the preview fails.
 - A compromised operator could still read or overwrite any Secret whose
   namespace and name it knows. Watch its ServiceAccount
   `vesper-controller-manager` in the audit log of the API server.
@@ -222,6 +223,36 @@ limited to the namespaces of previews. What bounds it:
 - Tests: `TestReconcileKeepsGeneratedSecrets`,
   `TestGeneratedSecretsAreNotDisclosed`, `TestReconcileLeavesForeignSecret`,
   `TestSecretsAreNotCached`, `TestEnvtestGeneratedSecrets`.
+
+### Registry credentials reach the kubelet, not the containers
+
+A preview pulls private images with `spec.imagePullSecret`, the name of a
+Secret in its own namespace ([private images design](../architecture/private-images.md)).
+The operator copies that Secret into the Secret `image-pull` of the preview
+namespace, and every pod names it in `imagePullSecrets`: the kubelet reads it
+to pull the images, and no container mounts it or gets it in a variable.
+
+- **Opt-in.** The operator copies a Secret only if it is of type
+  `kubernetes.io/dockerconfigjson` and carries the label
+  `vesper.eventide.dev/image-pull: "true"`. Naming another Secret of the
+  namespace, such as a database password, fails the preview with
+  `ImagePullSecretInvalid` and copies nothing: the right to create a preview
+  does not become the right to read every Secret of its namespace.
+- **Same namespace only.** The name holds no namespace, and the API server
+  rejects one with a `/`: a preview cannot reach the Secrets of another team.
+- **Only the credentials.** The copy holds `.dockerconfigjson` and the labels
+  of the preview, never the other keys, labels or annotations of the source.
+- **Rotation and revocation.** The operator reads the source again at least
+  every 10 minutes: new credentials reach the copy, and a source that loses
+  its label has its copies deleted.
+- **`vesper-github` never reads it.** A `PreviewSource` holds only the name,
+  in `spec.defaults.imagePullSecret`, and the GitHub integration gains no
+  right on Secrets.
+
+- Code: [`pullsecret.go`](../../internal/controller/pullsecret.go).
+- Tests: `TestReconcileCopiesImagePullSecret`, `TestReconcileRefusesImagePullSecret`,
+  `TestReconcileRevokesImagePullSecret`, `TestReconcileLeavesForeignImagePullSecret`,
+  `TestImagePullSecretIsNotDisclosed`, `TestEnvtestImagePullSecret`.
 
 ### The webhook endpoint authenticates every delivery
 
@@ -281,6 +312,12 @@ pinned by digest or commit SHA.
   by anyone who can read `PreviewEnvironment` objects. Do not put secrets
   there: use `generatedSecrets`. `vesperctl` hides them in its JSON and YAML output
   (`TestJSONOutputIsValidAndHidesEnv`), but `kubectl` does not.
+- **A pulled image stays on the node.** Once the kubelet has pulled a private
+  image with the credentials of a preview, another pod on that node that
+  names the same image may start from its cache without credentials, unless
+  the cluster enables the `AlwaysPullImages` admission plugin or the kubelet
+  checks the credentials of cached images. Give pull Secrets read-only
+  credentials of a machine account.
 - **Creating a preview means running any image.** The right to create
   `PreviewEnvironment` objects in a namespace is the right to run code in the
   cluster, within the limits above: grant it as such.

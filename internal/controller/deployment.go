@@ -121,6 +121,8 @@ func mutateDeployment(d *appsv1.Deployment, preview *vesperv1alpha1.PreviewEnvir
 	// The restricted Pod Security Standard, which the namespace enforces.
 	pod := &tmpl.Spec
 	pod.AutomountServiceAccountToken = ptr.To(false)
+	// Read by the kubelet to pull the images, never mounted in a container.
+	pod.ImagePullSecrets = imagePullSecrets(preview)
 	if pod.SecurityContext == nil {
 		pod.SecurityContext = &corev1.PodSecurityContext{}
 	}
