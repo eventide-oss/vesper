@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="70" height="22" viewBox="0 0 70 22" role="img" aria-label="Failed">
+<!-- The phase pill of a Vesper preview, as the pull request comment shows it (dark theme of GitHub). Apache-2.0. -->
+<rect x="0.5" y="0.5" width="69" height="21" rx="10.5" fill="#F2784B" stroke="#F2784B"/>
+<text x="35.0" y="15" text-anchor="middle" fill="#3D1405" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12">Failed</text>
+</svg>

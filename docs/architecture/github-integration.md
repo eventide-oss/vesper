@@ -111,9 +111,13 @@ configuration, applied by Argo CD or Flux.
 - **A GitHub Deployment** per head commit: in progress while Pending, success
   with the URL when Ready, failure with the reason, inactive when deleted.
   GitHub shows "View deployment" on the pull request.
-- **One comment**, written once and then edited: the status, the URL, the
-  commit, the expiry, the state of each component of a stack, and how to stop
-  the preview with a label.
+- **One comment**, written once and then edited: a heading with the state
+  and its phase pill, the URL on its own line, the commit and the expiry, the
+  state of each component of a stack with the message of a failure folded
+  under it, and how to stop the preview with a label. The pills are SVG images
+  served by the docs site (`site/public/badges`), in the light and the dark
+  theme of GitHub; their alternative text names the state, so the comment
+  reads without them. Text from the cluster is escaped.
 
 ### Pull requests from forks
 
@@ -205,3 +209,4 @@ described above.
 | 2026-11-13 | A running build is checked again every 30 seconds | #185 |
 | 2026-11-15 | Forks need the label `preview` from someone with write access | #190 |
 | 2026-12-09 | An image template per component, and generated secrets in a source | #242, #249 |
+| 2026-12-10 | A comment led by the state of the preview, with a phase pill | #261 |
