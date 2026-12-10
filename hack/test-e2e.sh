@@ -28,7 +28,7 @@ kustomize="${KUSTOMIZE:-bin/kustomize}"
 artifacts="${E2E_ARTIFACTS_DIR:-_artifacts/e2e}"
 cni="${E2E_CNI:-kindnet}"
 run="${E2E_RUN:-.}"
-calico_version="v3.33.0"
+calico_version="v3.33.1"
 cilium_version="1.20.4"
 
 case "$cni" in
