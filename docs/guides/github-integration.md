@@ -239,17 +239,23 @@ more. It tags the image with the **head commit** of the pull request,
 merge commit that GitHub makes for pull requests: Vesper would never find
 that image.
 
-### B3. Make the image public
+### B3. Let the cluster pull the image
 
-Vesper pulls images without credentials, so the image must be public;
-private images come with [#130](https://github.com/eventide-oss/vesper/issues/130).
 GitHub creates the package at the first push, with the default visibility of
-the organization, often private. After the first run of the workflow, open
-the package, at
-`https://github.com/orgs/acme/packages/container/app/settings`, then
-**Danger Zone → Change visibility → Public**. With a private image, the
-comment says *Your preview failed* with `ImagePullFailed`; the preview starts
-on its own once the image is public.
+the organization, often private. The cluster then needs credentials to pull
+it:
+
+- **Keep the package private** (recommended): create a pull Secret with a
+  read-only machine account in the namespace of the previews, and name it in
+  `defaults.imagePullSecret` of the `PreviewSource` (B4). See
+  [Pull private images](private-images.md).
+- **Or make it public**, if the code is public anyway: after the first run of
+  the workflow, open the package, at
+  `https://github.com/orgs/acme/packages/container/app/settings`, then
+  **Danger Zone → Change visibility → Public**.
+
+Without either, the comment says *Your preview failed* with `ImagePullFailed`;
+the preview starts on its own once the cluster can pull the image.
 
 ### B4. Allow the repository
 

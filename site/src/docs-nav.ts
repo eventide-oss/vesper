@@ -24,6 +24,7 @@ export const sections: NavSection[] = [
 			{ slug: 'guides/github-integration' },
 			{ slug: 'guides/multi-service' },
 			{ slug: 'guides/databases' },
+			{ slug: 'guides/private-images' },
 			{ slug: 'guides/gitops' },
 			{ slug: 'guides/troubleshooting' },
 		],
