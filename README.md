@@ -17,6 +17,13 @@ follows each push, and is deleted when it closes or when its time to live
 a database seeded with test data, and a comment on the pull request gives its
 URL and the state of each component.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/pr-comment-dark.png">
+    <img src="docs/images/pr-comment-light.png" width="100%" alt="The comment of Vesper on a pull request of vesper-demo: your preview is ready, with a Ready pill; the URL of the preview; commit 48dbef3, expiring 2026-12-11 09:45 UTC; and three components, web, api and postgres, each Ready.">
+  </picture>
+</p>
+
 Vesper is an operator that runs in your cluster, a GitHub App, and a CLI,
 `vesperctl`.
 
