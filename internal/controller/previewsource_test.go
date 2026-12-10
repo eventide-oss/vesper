@@ -210,6 +210,12 @@ func TestEnvtestPreviewSourceValidation(t *testing.T) {
 		{"components with a default port", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
 			s.Defaults.Port = 3000
 		}), "in each component"},
+		{"image pull secret in uppercase", "", func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.ImagePullSecret = "Registry"
+		}, "spec.defaults.imagePullSecret"},
+		{"image pull secret with a slash", "", func(s *vesperv1alpha1.PreviewSourceSpec) {
+			s.Defaults.ImagePullSecret = "vesper-system/registry"
+		}, "spec.defaults.imagePullSecret"},
 		{"components with a default env", "", withStack(func(s *vesperv1alpha1.PreviewSourceSpec) {
 			s.Defaults.Env = []vesperv1alpha1.EnvVar{{Name: "APP_ENV"}}
 		}), "in each component"},

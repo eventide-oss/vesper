@@ -272,6 +272,8 @@ func desired(source *vesperv1alpha1.PreviewSource, pr PullRequest,
 			// Only the names: the operator generates each value once per
 			// preview and keeps it across the commits of the pull request.
 			GeneratedSecrets: append([]string(nil), d.GeneratedSecrets...),
+			// Only the name: the operator copies the Secret, if it opted in.
+			ImagePullSecret: d.ImagePullSecret,
 		},
 	}
 }

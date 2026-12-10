@@ -316,6 +316,18 @@ spec:
                     maxItems: 16
                     type: array
                     x-kubernetes-list-type: set
+                  imagePullSecret:
+                    description: |-
+                      imagePullSecret names a Secret of spec.namespace that holds the
+                      credentials of a private registry, for the images of each preview of
+                      this source: its spec.imagePullSecret. The Secret must be of type
+                      kubernetes.io/dockerconfigjson and carry the label
+                      vesper.eventide.dev/image-pull: "true". Give it read-only credentials
+                      of a machine account.
+                    maxLength: 253
+                    minLength: 1
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                    type: string
                   port:
                     default: 8080
                     description: port is the port the application listens on, inside
