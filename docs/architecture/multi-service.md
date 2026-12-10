@@ -127,7 +127,8 @@ configuration copied to staging.
 ## The consequences
 
 - One pull request can be tried end to end, with its own database, and
-  nothing it runs reaches another preview or the cluster.
+  nothing it runs reaches another preview or the cluster
+  ([Run a stack in a preview](../guides/multi-service.md)).
 - **The operator writes Secrets.** It has `get`, `create`, `update` and
   `delete` on Secrets in every namespace, because a ClusterRole cannot be
   limited to the namespaces it labels. It never lists or watches them, so no

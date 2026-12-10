@@ -69,6 +69,9 @@ isolated and does not stay forever.
 
 - [Quickstart](docs/get-started/quickstart.md), on kind, and [Try Vesper on a server](docs/get-started/try-on-a-server.md),
   with k3s, a domain and HTTPS
+- [Previews from pull requests](docs/guides/github-integration.md) and
+  [Run a stack in a preview](docs/guides/multi-service.md): a frontend, an
+  API and a database per pull request
 - [Cheat sheet](docs/reference/cheatsheet.md): the everyday commands
 - [vesperctl reference](docs/reference/cli.md) and [CRD reference](docs/reference/crd.md)
 - [Architecture](docs/architecture/README.md) and its [design pages](docs/architecture/README.md#design-pages)
@@ -98,16 +101,17 @@ request, like this:
 
 ### v0.3 · A whole stack per preview
 
-Testing a change end to end needs more than one image. A preview will run
+Testing a change end to end needs more than one image. A preview runs
 several components side by side, a frontend, an API and a database seeded
 with test data, in the namespace of the preview, so the pull request is tested
-as it will run.
+as it will run. [Run a stack in a preview](docs/guides/multi-service.md)
+sets it up.
 
 <p align="center">
   <img src="docs/images/pr-comment-v0.3.png" width="100%" alt="Concept of the comment for a multi-service preview: your preview stack is ready, 3 of 3 components. web is public with a link; api answers inside the namespace at http://api:8080; postgres at postgres:5432, seeded.">
 </p>
 
-How it will work under the hood:
+How it works under the hood:
 
 <p align="center">
   <img src="docs/images/under-the-hood-v0.3.png" width="100%" alt="Concept of a multi-service preview. 1, the pull request sends a signed webhook to Vesper. 2, Vesper creates a namespace where an Ingress leads to web, web calls api, and api calls postgres, all inside a default-deny NetworkPolicy. 3, Vesper comments the URL and the status of each component on the pull request. 4, when the pull request closes or the TTL ends, the namespace and the whole stack are deleted.">
@@ -118,9 +122,10 @@ The GitHub integration is available to try from
 [Previews from pull requests](docs/guides/github-integration.md) sets it up, and
 [vesper-demo](https://github.com/eventide-oss/vesper-demo) shows it live.
 The rest of v0.2 is in its [milestone](https://github.com/eventide-oss/vesper/milestone/6).
-The multi-service previews are concepts, planned in the [v0.3 milestone](https://github.com/eventide-oss/vesper/milestone/7),
-whose design starts with [#162](https://github.com/eventide-oss/vesper/issues/162):
-the shape of the API is not decided yet.
+Multi-service previews are available to try from
+[v0.3.0-rc.1](https://github.com/eventide-oss/vesper/releases/tag/v0.3.0-rc.1),
+and vesper-demo runs a stack of three components on each pull request; the
+rest of v0.3 is in its [milestone](https://github.com/eventide-oss/vesper/milestone/7).
 
 - **v0.2, GitHub integration.** Previews from pull requests, private images,
   protected preview URLs.
