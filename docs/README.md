@@ -44,7 +44,8 @@ from a first preview to the design of the operator.
   [lifecycle and TTL](architecture/lifecycle.md),
   [multi-service previews](architecture/multi-service.md),
   [GitHub integration](architecture/github-integration.md),
-  [HTTPS for previews](architecture/https.md) and
+  [HTTPS for previews](architecture/https.md),
+  [private images](architecture/private-images.md) and
   [implementation](architecture/implementation.md).
 
 ## Compare
