@@ -322,6 +322,19 @@ spec:
                     a digest
                   rule: self.matches('@sha256:[a-f0-9]{64}$') || (self.matches(':[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$')
                     && !self.endsWith(':latest'))
+              imagePullSecret:
+                description: |-
+                  imagePullSecret names a Secret of the namespace of this preview that
+                  holds the credentials of a private registry. The operator copies it
+                  into the preview namespace and every pod pulls its images with it; it
+                  is never mounted in a container. The Secret must be of type
+                  kubernetes.io/dockerconfigjson and carry the label
+                  vesper.eventide.dev/image-pull: "true", so that naming a Secret is not
+                  enough to have it copied. Give it read-only credentials.
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
               port:
                 default: 8080
                 description: port is the port the container listens on. Defaults to

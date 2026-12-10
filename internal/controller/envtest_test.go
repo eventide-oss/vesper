@@ -280,6 +280,23 @@ func TestEnvtestAPIDefaults(t *testing.T) {
 	}
 }
 
+// TestEnvtestAcceptsImagePullSecret stores the name of a pull Secret, a
+// DNS subdomain such as the name of any Secret.
+func TestEnvtestAcceptsImagePullSecret(t *testing.T) {
+	requireEnvtest(t)
+	spec := *testSpec.DeepCopy()
+	spec.ImagePullSecret = "registry-acme.v2"
+	p := createEnvPreview(t, spec)
+
+	var preview vesperv1alpha1.PreviewEnvironment
+	if err := p.get(&preview); err != nil {
+		t.Fatalf("get preview: %v", err)
+	}
+	if preview.Spec.ImagePullSecret != "registry-acme.v2" {
+		t.Errorf("imagePullSecret = %q, want registry-acme.v2", preview.Spec.ImagePullSecret)
+	}
+}
+
 // TestEnvtestAPIValidation sends invalid previews: the API server rejects
 // them with the rules of the CRD schema, before the controller sees them.
 func TestEnvtestAPIValidation(t *testing.T) {
@@ -304,6 +321,15 @@ func TestEnvtestAPIValidation(t *testing.T) {
 			s.Env = []vesperv1alpha1.EnvVar{{Name: "1BAD"}}
 		}, "spec.env"},
 		{"name over 63 characters", strings.Repeat("a", 64), nil, "at most 63 characters"},
+		{"image pull secret in uppercase", "", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.ImagePullSecret = "Registry"
+		}, "spec.imagePullSecret"},
+		{"image pull secret with a slash", "", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.ImagePullSecret = "other-namespace/registry"
+		}, "spec.imagePullSecret"},
+		{"image pull secret over 253 characters", "", func(s *vesperv1alpha1.PreviewEnvironmentSpec) {
+			s.ImagePullSecret = strings.Repeat("a", 254)
+		}, "spec.imagePullSecret"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

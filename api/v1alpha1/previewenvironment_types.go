@@ -113,6 +113,19 @@ type PreviewEnvironmentSpec struct {
 	// +kubebuilder:validation:items:Pattern=`^[-._a-zA-Z0-9]+$`
 	// +kubebuilder:validation:items:XValidation:rule="self != '.' && self != '..'",message="a generated secret cannot be named . or .."
 	GeneratedSecrets []string `json:"generatedSecrets,omitempty"`
+
+	// imagePullSecret names a Secret of the namespace of this preview that
+	// holds the credentials of a private registry. The operator copies it
+	// into the preview namespace and every pod pulls its images with it; it
+	// is never mounted in a container. The Secret must be of type
+	// kubernetes.io/dockerconfigjson and carry the label
+	// vesper.eventide.dev/image-pull: "true", so that naming a Secret is not
+	// enough to have it copied. Give it read-only credentials.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
+	ImagePullSecret string `json:"imagePullSecret,omitempty"`
 }
 
 // MaxGeneratedSecrets is the most generated secrets a preview may have. Keep

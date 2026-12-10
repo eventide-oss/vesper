@@ -283,6 +283,23 @@ func TestDecideComponents(t *testing.T) {
 	}
 }
 
+// TestDecideImagePullSecret copies the name of the pull Secret of a source
+// into its previews, and leaves it empty when the source has none.
+func TestDecideImagePullSecret(t *testing.T) {
+	pr := PullRequest{Number: 42, Open: true, HeadSHA: sha1}
+	for _, name := range []string{"", "registry-acme"} {
+		source := stackSource()
+		source.Spec.Defaults.ImagePullSecret = name
+		got := Decide(source, pr, Approval{}, true, nil, decideNow)
+		if got.Action != ActionApply {
+			t.Fatalf("action = %s (%s), want Apply", got.Action, got.Reason)
+		}
+		if got.Preview.Spec.ImagePullSecret != name {
+			t.Errorf("imagePullSecret = %q, want %q", got.Preview.Spec.ImagePullSecret, name)
+		}
+	}
+}
+
 // TestDecideGeneratedSecrets copies the generated secrets of a source, and
 // the env that reads them, into its preview, and keeps them on a new commit.
 func TestDecideGeneratedSecrets(t *testing.T) {

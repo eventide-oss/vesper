@@ -133,6 +133,18 @@ type PreviewDefaults struct {
 	// +kubebuilder:validation:items:XValidation:rule="self != '.' && self != '..'",message="a generated secret cannot be named . or .."
 	GeneratedSecrets []string `json:"generatedSecrets,omitempty"`
 
+	// imagePullSecret names a Secret of spec.namespace that holds the
+	// credentials of a private registry, for the images of each preview of
+	// this source: its spec.imagePullSecret. The Secret must be of type
+	// kubernetes.io/dockerconfigjson and carry the label
+	// vesper.eventide.dev/image-pull: "true". Give it read-only credentials
+	// of a machine account.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
+	ImagePullSecret string `json:"imagePullSecret,omitempty"`
+
 	// port is the port the application listens on, inside its container.
 	// +optional
 	// +kubebuilder:default=8080
