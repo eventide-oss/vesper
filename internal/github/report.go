@@ -194,7 +194,9 @@ func Comment(r Report) string {
 
 // badge returns the phase pill of r: an image in the light or the dark theme
 // of the reader, whose alternative text names the state, with the count of
-// ready components for a stack that starts or runs.
+// ready components for a stack that starts or runs. GitHub removes style
+// attributes but keeps align: absmiddle centers the pill on the text of the
+// heading instead of resting it on the baseline.
 func (r Report) badge() string {
 	alt := string(r.State)
 	if len(r.Components) > 1 && (r.State == StateStarting || r.State == StateReady) {
@@ -208,7 +210,7 @@ func (r Report) badge() string {
 	}
 	name := BadgeBase + strings.ToLower(string(r.State))
 	return fmt.Sprintf(`<picture><source media="(prefers-color-scheme: dark)" srcset="%s-dark.svg">`+
-		`<img alt="%s" src="%s-light.svg" height="22"></picture>`, name, alt, name)
+		`<img alt="%s" src="%s-light.svg" height="22" align="absmiddle"></picture>`, name, alt, name)
 }
 
 // writeFailure says what failed: the components that cannot start, whose

@@ -15,7 +15,7 @@ import (
 // alternative text.
 func badgeOf(state, alt string) string {
 	return `<picture><source media="(prefers-color-scheme: dark)" srcset="` + BadgeBase + state + `-dark.svg">` +
-		`<img alt="` + alt + `" src="` + BadgeBase + state + `-light.svg" height="22"></picture>`
+		`<img alt="` + alt + `" src="` + BadgeBase + state + `-light.svg" height="22" align="absmiddle"></picture>`
 }
 
 func TestComment(t *testing.T) {
