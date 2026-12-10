@@ -42,9 +42,9 @@ metadata:
 spec:
   repository: acme/app
   namespace: previews-acme
+  image: ghcr.io/acme/app:pr-{{number}}-{{sha}}
   defaults:
     imagePullSecret: registry-acme # a Secret in previews-acme
-    image: ghcr.io/acme/app:pr-{{number}}-{{sha}}
     port: 8080
 ```
 
