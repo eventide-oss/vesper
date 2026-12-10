@@ -108,7 +108,7 @@ and of the API server, which the operator reads and keeps up to date.
   | CNI | Version | Checked by |
   | --- | --- | --- |
   | kindnet | the one of kind v0.33.0 | the `e2e` job of CI, on every pull request |
-  | Calico | v3.33.0 | the `Isolation` workflow, on changes to the isolation, every week, and on demand |
+  | Calico | v3.33.1 | the `Isolation` workflow, on changes to the isolation, every week, and on demand |
   | Cilium | 1.20.4 | the `Isolation` workflow, as above |
   | kube-router | the one of k3s v1.37.2+k3s1 | by hand, on a server ([#96](https://github.com/eventide-oss/vesper/issues/96)) |
 
@@ -296,6 +296,12 @@ For whoever installs Vesper:
 2. **Use a CNI that enforces NetworkPolicies**, and check it: the e2e test
    `TestPreviewNetworkIsolation` shows how, and runs with Calico or Cilium
    with `E2E_CNI` ([Development](../project/development.md#end-to-end-test)).
+   **Keep it up to date**: a flaw in the network plugin is outside what
+   Vesper controls, and a namespace is a soft boundary. Calico before 3.32.4
+   and 3.33.1, for example, let a pod creator take over its node through a
+   driver of the Tigera Operator. Preview pods are not exposed to it, since
+   the code of a pull request never creates pods and the `restricted` profile
+   refuses `flexVolume`, but the other pods of the cluster may be.
 3. **Do not expose the API server or the kubelet** to the Internet. On a server,
    allow only 22, 80 and 443, with a final rule that drops the rest
    ([try on a server](../get-started/try-on-a-server.md#1-install-k3s)).
