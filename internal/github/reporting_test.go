@@ -73,7 +73,7 @@ func TestReportLifecycle(t *testing.T) {
 	if got := lastStatus(f, env); got != "success: The preview is ready" || f.api.deployments[0].url == "" {
 		t.Errorf("status = %q, url %q; want success with the URL", got, f.api.deployments[0].url)
 	}
-	if c := f.api.comments[42]; !strings.Contains(c, "Your preview is ready") || !strings.Contains(c, "Visit preview") {
+	if c := f.api.comments[42]; !strings.Contains(c, "Your preview is ready") || !strings.Contains(c, "(https://acme-app-pr-42.preview.example.com)") {
 		t.Errorf("comment = %q, want ready with a link", c)
 	}
 
@@ -92,7 +92,7 @@ func TestReportLifecycle(t *testing.T) {
 	if n := len(f.api.deployments); n != 2 || f.api.deployments[1].sha != sha2 {
 		t.Fatalf("%d deployments, want a second one for the new commit", n)
 	}
-	if !strings.Contains(f.api.comments[42], "`2222222`") {
+	if !strings.Contains(f.api.comments[42], "<code>2222222</code>") {
 		t.Errorf("comment = %q, want the new commit", f.api.comments[42])
 	}
 

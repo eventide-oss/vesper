@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="77" height="22" viewBox="0 0 77 22" role="img" aria-label="Stopped">
+<!-- The phase pill of a Vesper preview, as the pull request comment shows it (dark theme of GitHub). Apache-2.0. -->
+<rect x="0.5" y="0.5" width="76" height="21" rx="10.5" fill="#0D1117" stroke="#8A839A"/>
+<text x="38.5" y="15" text-anchor="middle" fill="#9198A1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12">Stopped</text>
+</svg>
