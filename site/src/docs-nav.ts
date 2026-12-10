@@ -38,6 +38,7 @@ export const sections: NavSection[] = [
 			{ slug: 'architecture/multi-service', label: 'Multi-service previews' },
 			{ slug: 'architecture/github-integration', label: 'GitHub integration' },
 			{ slug: 'architecture/https', label: 'HTTPS for previews' },
+			{ slug: 'architecture/private-images', label: 'Private images' },
 			{ slug: 'architecture/implementation', label: 'Implementation' },
 		],
 	},
