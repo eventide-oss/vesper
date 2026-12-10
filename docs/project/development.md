@@ -655,9 +655,12 @@ It is a report, not a gate: no minimum fails the build.
 `make test-e2e` (`hack/test-e2e.sh`) checks the operator as it runs in
 production, in a container:
 
-1. it builds `vesperctl`, and the operator image (`vesper-manager:e2e`) from
-   the `Dockerfile`;
-2. it creates a fresh kind cluster, `vesper-e2e`, and loads the image into it;
+1. it builds `vesperctl`, the operator image (`vesper-manager:e2e`) from
+   the `Dockerfile`, and the images of the test previews from
+   `test/e2e/testdata`: a seed image of postgres, and the web and api of a
+   stack like the one of vesper-demo;
+2. it creates a fresh kind cluster, `vesper-e2e`, and loads the images into
+   it, so the test needs no registry;
 3. it deploys the CRD, the RBAC rules and the operator with
    `config/default`, through the overlay `test/e2e/kustomization.yaml`, which
    only sets the image (`make deploy` would edit
@@ -665,8 +668,10 @@ production, in a container:
 4. it runs `test/e2e` (build tag `e2e`):
    - through the API: a preview of an unprivileged nginx image must become
      `Ready`, with a ready pod admitted by the `restricted` profile and a ready
-     endpoint behind its Service, and its namespace must go with it; and the
-     network isolation of previews;
+     endpoint behind its Service, and its namespace must go with it; the
+     network isolation of previews; and previews of several components, up
+     to a stack of a frontend, an API and a seeded postgres, where a request
+     to the frontend must read the seeded row through the API;
    - through `vesperctl`, as a user would: `create`, `get` until `Ready`,
      `extend` (the operator moves `expiresAt`) and `delete --yes`; and a
      preview created with `--ttl 1m`, which the operator deletes with its

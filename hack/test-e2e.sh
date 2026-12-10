@@ -22,6 +22,8 @@ cluster="${E2E_CLUSTER:-vesper-e2e}"
 context="kind-${cluster}"
 image="vesper-manager:e2e" # must match test/e2e/kustomization.yaml
 seed_image="vesper-e2e/seed:e2e" # must match test/e2e/components_test.go
+web_image="vesper-e2e/web:e2e"   # must match test/e2e/components_test.go
+api_image="vesper-e2e/api:e2e"   # must match test/e2e/components_test.go
 operator_namespace="vesper-system"
 operator_deployment="vesper-controller-manager"
 kustomize="${KUSTOMIZE:-bin/kustomize}"
@@ -97,6 +99,10 @@ docker build -t "$image" .
 echo "--- build the seed image $seed_image"
 docker build -t "$seed_image" test/e2e/testdata/seed
 
+echo "--- build the images of the stack $web_image and $api_image"
+docker build -t "$web_image" test/e2e/testdata/stack/web
+docker build -t "$api_image" test/e2e/testdata/stack/api
+
 echo "--- create the kind cluster $cluster, with $cni"
 cp hack/kind-config.yaml "$kind_config"
 if [ "$cni" != kindnet ]; then
@@ -105,7 +111,7 @@ if [ "$cni" != kindnet ]; then
 	printf 'networking:\n  disableDefaultCNI: true\n  podSubnet: 192.168.0.0/16\n' >>"$kind_config"
 fi
 kind create cluster --name "$cluster" --config "$kind_config"
-kind load docker-image "$image" "$seed_image" --name "$cluster"
+kind load docker-image "$image" "$seed_image" "$web_image" "$api_image" --name "$cluster"
 
 case "$cni" in
 calico)
@@ -128,4 +134,4 @@ echo "--- deploy the operator"
 k -n "$operator_namespace" rollout status "deploy/$operator_deployment" --timeout=3m
 
 echo "--- run the e2e test"
-VESPER_E2E_CONTEXT="$context" VESPER_E2E_VESPERCTL="$vesperctl" go test -count=1 -tags e2e -v -run "$run" ./test/e2e/...
+VESPER_E2E_CONTEXT="$context" VESPER_E2E_VESPERCTL="$vesperctl" go test -count=1 -timeout 15m -tags e2e -v -run "$run" ./test/e2e/...
