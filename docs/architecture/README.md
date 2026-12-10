@@ -118,6 +118,7 @@ to one of these choices updates its page in the same pull request.
 | [Multi-service previews](multi-service.md) | How does a preview run a whole stack without Helm? |
 | [GitHub integration](github-integration.md) | How does a pull request get its preview, and who decides what runs? |
 | [HTTPS for previews](https.md) | How are previews served over HTTPS without a key in their namespace? |
+| [Private images](private-images.md) | How does a preview pull a private image without giving the credentials to its code? |
 | [Implementation](implementation.md) | How is the operator built and tested? |
 
 ## Where to read the code
