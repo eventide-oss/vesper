@@ -115,6 +115,67 @@ func TestPreviewDatabase(t *testing.T) {
 	})
 }
 
+// The images of the stack of TestPreviewStack, built and loaded into the
+// cluster by hack/test-e2e.sh, from test/e2e/testdata/stack.
+const (
+	stackWebImage = "vesper-e2e/web:e2e"
+	stackAPIImage = "vesper-e2e/api:e2e"
+)
+
+// TestPreviewStack runs the stack of vesper-demo (ADR-0008): a frontend, an
+// API and a seeded database. A request to the frontend reads the seeded row
+// through the API, so it crosses the three components, by the names of their
+// Services, inside the network policy of the preview.
+func TestPreviewStack(t *testing.T) {
+	ctx := context.Background()
+	c := newClient(t)
+
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: "vesper-e2e-"}}
+	if err := c.Create(ctx, ns); err != nil {
+		t.Fatalf("create namespace: %v", err)
+	}
+	password := vesperv1alpha1.EnvVarSource{GeneratedSecret: "postgres-password"}
+	preview := &vesperv1alpha1.PreviewEnvironment{
+		ObjectMeta: metav1.ObjectMeta{Namespace: ns.Name, Name: "pr-full-stack"},
+		Spec: vesperv1alpha1.PreviewEnvironmentSpec{GeneratedSecrets: []string{"postgres-password"}, Components: []vesperv1alpha1.Component{
+			{Name: "web", Image: stackWebImage, Port: 8080, Expose: true},
+			{
+				Name: "api", Image: stackAPIImage, Port: 8080,
+				Env: []vesperv1alpha1.EnvVar{{Name: "DATABASE_PASSWORD", ValueFrom: &password}},
+			},
+			{
+				Name: "postgres", Image: seedImage, Port: 5432,
+				RunAsUser: ptr.To[int64](postgresUser),
+				Volumes:   []vesperv1alpha1.Volume{{Path: "/var/lib/postgresql/data", SizeLimit: "1Gi"}},
+				Env: []vesperv1alpha1.EnvVar{
+					{Name: "PGDATA", Value: "/var/lib/postgresql/data/pgdata"},
+					{Name: "POSTGRES_PASSWORD", ValueFrom: &password},
+				},
+			},
+		}},
+	}
+	previewNamespace := controller.NamespaceName(preview.Namespace, preview.Name)
+	t.Cleanup(func() { cleanup(t, c, ns.Name, previewNamespace) })
+	if err := c.Create(ctx, preview); err != nil {
+		t.Fatalf("create preview: %v", err)
+	}
+	waitForReady(t, c, preview)
+
+	// The components start in no order, and postgres seeds itself after its
+	// pod is Available: the API answers 503 until then, and wget fails.
+	request := "wget -qO- -T 10 http://web:8080/api/name | grep -qx vesper"
+	eventually(t, readyTimeout, func() error {
+		ok, err := runPod(t, c, previewNamespace, "busybox:1.36", 65534, request)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errors.New("the frontend does not answer the seeded row through the API yet")
+		}
+		return nil
+	})
+}
+
 // runPod runs script with sh in a pod of namespace, from image as user, and
 // reports whether it succeeded, with the variables env. The pod meets the
 // restricted profile.
