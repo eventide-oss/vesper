@@ -130,6 +130,7 @@ flags; a stack of several components, with a file (see
 | `--replicas <n>` | number of pods; default `1` |
 | `--ttl <duration>` | time to live from the creation, such as `2h` or `90m`; default `24h` |
 | `--env KEY=VALUE` | environment variable of the application; repeat it for several |
+| `--image-pull-secret <name>` | Secret of the namespace that holds the credentials of a private registry; see [Pull private images](../guides/private-images.md) |
 | `-f`, `--file <file>` | YAML file holding the spec of the preview, or `-` for stdin; replaces the flags above |
 | `--dry-run` | print the preview environment as YAML instead of creating it |
 

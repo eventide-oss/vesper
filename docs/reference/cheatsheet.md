@@ -130,6 +130,7 @@ condition:
 | `Pending`, `Provisioning` | the pods are starting | wait; if it lasts, `kubectl get pods -n $NS` |
 | `Failed`, `PodsRejected` | the API server refuses the pods, often because the quota is full | read the message; lower `--replicas`, or start the operator with a larger quota |
 | `Failed`, `ImagePullFailed` | the image cannot be pulled | read the message: a wrong tag, a private image, an unreachable registry |
+| `Failed`, `ImagePullSecretInvalid` | the pull Secret cannot be copied | `kubectl label secret <name> -n <ns> vesper.eventide.dev/image-pull=true` |
 | `Failed`, `CrashLooping` | the application keeps exiting | `kubectl logs -n $NS deploy/app --previous` |
 | `Failed`, `RolloutStuck` | no progress for 10 minutes | `kubectl get pods -n $NS`: `CreateContainerConfigError` is an image that runs as root |
 | `Failed`, `NamespaceConflict` | the preview namespace exists and is not Vesper's | delete that namespace, or choose another name |
