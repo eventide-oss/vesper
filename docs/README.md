@@ -22,6 +22,8 @@ from a first preview to the design of the operator.
   request, as in vesper-demo.
 - [Databases in a preview](guides/databases.md): run a database as a
   component, with its user, a volume and seed data from its image.
+- [Pull private images](guides/private-images.md): a read-only pull Secret
+  that the operator copies into each preview, out of reach of its code.
 - [Install with Flux or Argo CD](guides/gitops.md): keep Vesper and its
   `PreviewSource` objects in Git, and get each release as a pull request
   from Renovate.

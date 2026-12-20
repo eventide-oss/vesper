@@ -27,13 +27,16 @@ type createOptions struct {
 	port, replicas int32
 	ttl            time.Duration
 	env            []string
+	// imagePullSecret names the Secret that holds the credentials of a
+	// private registry.
+	imagePullSecret string
 	// file is the path of a YAML file holding the spec, or - for stdin.
 	file   string
 	dryRun bool
 }
 
 // specFlags are the flags that describe the spec; -f replaces them all.
-var specFlags = []string{"image", "port", "replicas", "ttl", "env"}
+var specFlags = []string{"image", "port", "replicas", "ttl", "env", "image-pull-secret"}
 
 func newCreateCmd(factory clientFactory) *cobra.Command {
 	var o createOptions
@@ -46,13 +49,18 @@ func newCreateCmd(factory clientFactory) *cobra.Command {
 			"A preview of one image is described with flags. A preview of several\n" +
 			"components, such as a frontend, an API and a database, is described in a\n" +
 			"YAML file given with -f: the spec of the preview (components, ttl,\n" +
-			"generatedSecrets), without apiVersion, kind or metadata. -f - reads it from\n" +
+			"generatedSecrets, imagePullSecret), without apiVersion, kind or metadata. -f - reads it from\n" +
 			"stdin. -f cannot be combined with the flags of the spec.\n\n" +
 			"vesperctl checks the form of the flags and of the file; the API server\n" +
 			"checks their values (port, replicas, ttl, image) and its errors are shown\n" +
-			"as they are.",
+			"as they are.\n\n" +
+			"A private image is pulled with --image-pull-secret, the name of a Secret\n" +
+			"of the namespace of the preview, of type kubernetes.io/dockerconfigjson and\n" +
+			"with the label vesper.eventide.dev/image-pull=true. The operator copies it\n" +
+			"into the preview; vesperctl never reads it.",
 		Example: "  vesperctl create pr-42 --image ghcr.io/acme/app:pr-42\n" +
 			"  vesperctl create pr-42 --image ghcr.io/acme/app:pr-42 --port 3000 --ttl 48h --env LOG_LEVEL=debug\n" +
+			"  vesperctl create pr-42 --image ghcr.io/acme/private:pr-42 --image-pull-secret registry-acme\n" +
 			"  vesperctl create pr-42 -f stack.yaml\n" +
 			"  vesperctl create pr-42 --image ghcr.io/acme/app:pr-42 --dry-run > preview.yaml",
 		Args: nameArg,
@@ -67,6 +75,8 @@ func newCreateCmd(factory clientFactory) *cobra.Command {
 	f.Int32Var(&o.replicas, "replicas", 0, "number of pods to run (default 1, set by the API server)")
 	f.DurationVar(&o.ttl, "ttl", 0, "time to live, such as 2h or 90m, from the creation (default 24h)")
 	f.StringArrayVar(&o.env, "env", nil, "environment variable of the application, as KEY=VALUE (repeatable)")
+	f.StringVar(&o.imagePullSecret, "image-pull-secret", "",
+		"Secret of the namespace that holds the credentials of a private registry")
 	f.StringVarP(&o.file, "file", "f", "",
 		"YAML file holding the spec of the preview, such as its components, or - for stdin")
 	f.BoolVar(&o.dryRun, "dry-run", false, "print the preview environment as YAML instead of creating it")
@@ -207,6 +217,12 @@ func specFromFlags(cmd *cobra.Command, o createOptions) (vesperv1alpha1.PreviewE
 	}
 	if flags.Changed("ttl") {
 		spec.TTL = &metav1.Duration{Duration: o.ttl}
+	}
+	if flags.Changed("image-pull-secret") {
+		if o.imagePullSecret == "" {
+			return spec, &usageError{errors.New("--image-pull-secret needs the name of a Secret")}
+		}
+		spec.ImagePullSecret = o.imagePullSecret
 	}
 	for _, kv := range o.env {
 		key, value, ok := strings.Cut(kv, "=")

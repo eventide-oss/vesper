@@ -76,6 +76,8 @@ type previewSpecSummary struct {
 	Replicas *int64 `json:"replicas,omitempty"`
 	TTL      string `json:"ttl,omitempty"`
 	EnvCount int    `json:"envCount"`
+	// ImagePullSecret is a name only: vesperctl never reads the Secret.
+	ImagePullSecret string `json:"imagePullSecret,omitempty"`
 }
 
 // conditionSummary mirrors a metav1.Condition, without observedGeneration.
@@ -121,6 +123,8 @@ func newPreviewSummary(item unstructured.Unstructured) previewSummary {
 			Port:     intField(item.Object, "spec", "port"),
 			Replicas: intField(item.Object, "spec", "replicas"),
 			TTL:      stringField(item.Object, "spec", "ttl"),
+
+			ImagePullSecret: stringField(item.Object, "spec", "imagePullSecret"),
 		},
 	}
 	if created := item.GetCreationTimestamp(); !created.IsZero() {

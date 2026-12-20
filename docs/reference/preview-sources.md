@@ -64,6 +64,7 @@ kubectl get previewsources
 | `trigger` | no | `All` (default) or `Label`, see below |
 | `forkPullRequests` | no | `Deny` (default) or `RequireLabel`, see below |
 | `defaults` | no | the port, replicas, TTL and environment of the previews, or their components and [generated secrets](#generated-secrets), with the bounds of a `PreviewEnvironment` |
+| `defaults.imagePullSecret` | no | a Secret of `namespace` that holds the credentials of a private registry, labelled `vesper.eventide.dev/image-pull: "true"`; see [Pull private images](../guides/private-images.md) |
 
 Every field is described in the [CRD reference](crd.md).
 

@@ -122,6 +122,15 @@ func TestPrintPreviewDetails(t *testing.T) {
 			}(),
 			want: []string{"Expires:     2026-11-05T11:00:00Z (expired 60m ago)"},
 		},
+		{
+			name: "private image",
+			item: func() *unstructured.Unstructured {
+				obj := readyPreview(now)
+				obj.Object["spec"].(map[string]any)["imagePullSecret"] = "registry-acme"
+				return obj
+			}(),
+			want: []string{"  Env:       2 variables", "  Pull with: Secret registry-acme"},
+		},
 	}
 
 	for _, tt := range tests {

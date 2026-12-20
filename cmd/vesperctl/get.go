@@ -122,6 +122,9 @@ func printPreviewDetails(w io.Writer, s previewSummary, now time.Time) error {
 	if len(s.Components) == 0 {
 		field("  Env", envSummary(s.Spec.EnvCount))
 	}
+	if s.Spec.ImagePullSecret != "" {
+		field("  Pull with", "Secret "+s.Spec.ImagePullSecret)
+	}
 	if err != nil {
 		return err
 	}

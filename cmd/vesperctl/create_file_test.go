@@ -132,6 +132,9 @@ func TestCreateFromFileErrors(t *testing.T) {
 		{"-f with --ttl", func(t *testing.T) []string {
 			return []string{"-f", writeStack(t, stackYAML), "--ttl", "2h"}
 		}, exitUsage, "-f cannot be combined with --ttl", true},
+		{"-f with --image-pull-secret", func(t *testing.T) []string {
+			return []string{"-f", writeStack(t, stackYAML), "--image-pull-secret", "registry-acme"}
+		}, exitUsage, "-f cannot be combined with --image-pull-secret", true},
 		{"-f without a file name", func(*testing.T) []string {
 			return []string{"-f", ""}
 		}, exitUsage, "-f needs a file name", true},

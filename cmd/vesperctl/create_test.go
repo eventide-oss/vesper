@@ -48,9 +48,11 @@ func TestCreate(t *testing.T) {
 		{"image only: the API server sets the defaults", nil,
 			map[string]any{"image": "ghcr.io/acme/app:pr-42"}},
 		{"every flag", []string{"--port", "3000", "--replicas", "2", "--ttl", "90m",
-			"--env", "LOG_LEVEL=debug", "--env", "GREETING=a=b", "--env", "EMPTY="},
+			"--env", "LOG_LEVEL=debug", "--env", "GREETING=a=b", "--env", "EMPTY=",
+			"--image-pull-secret", "registry-acme"},
 			map[string]any{
 				"image": "ghcr.io/acme/app:pr-42", "port": int64(3000), "replicas": int64(2), "ttl": "1h30m0s",
+				"imagePullSecret": "registry-acme",
 				"env": []any{
 					map[string]any{"name": "LOG_LEVEL", "value": "debug"},
 					map[string]any{"name": "GREETING", "value": "a=b"},
@@ -120,6 +122,8 @@ func TestCreateUsageErrors(t *testing.T) {
 		{"ttl not a duration", []string{"pr-42", "--image", "a:1", "--ttl", "2 days"}, `invalid argument "2 days"`},
 		{"env without =", []string{"pr-42", "--image", "a:1", "--env", "DEBUG"}, `--env must be KEY=VALUE, got "DEBUG"`},
 		{"env without key", []string{"pr-42", "--image", "a:1", "--env", "=1"}, `--env must be KEY=VALUE, got "=1"`},
+		{"empty image pull secret", []string{"pr-42", "--image", "a:1", "--image-pull-secret", ""},
+			"--image-pull-secret needs the name of a Secret"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

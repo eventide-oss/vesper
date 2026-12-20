@@ -114,9 +114,11 @@ kubectl describe pe demo       # the message of the Ready condition
 kubectl describe pod -n "$NS" -l app.kubernetes.io/name=preview-app
 ```
 
-Check the name and the tag with `docker pull`. With the GitHub integration,
-the preview starts on its own once the image exists and can be pulled: the
-kubelet keeps trying, and the operator follows.
+Check the name and the tag with `docker pull`. For a private image, give the
+preview a pull Secret ([Pull private images](private-images.md)); with one
+already, `unauthorized` means the registry refuses its credentials. With the
+GitHub integration, the preview starts on its own once the image exists and
+can be pulled: the kubelet keeps trying, and the operator follows.
 
 ### Failed `CrashLooping`
 
