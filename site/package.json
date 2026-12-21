@@ -19,7 +19,7 @@
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "astro": "7.4.14",
     "astro-mermaid": "2.2.1",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "pagefind": "1.6.0"
   }
 }
