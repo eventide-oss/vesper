@@ -63,6 +63,18 @@ With the [GitHub CLI](https://cli.github.com/), you can also check that the
 archive was built by the release workflow of Vesper:
 `gh attestation verify vesperctl_*.tar.gz --repo eventide-oss/vesper`.
 
+On macOS, an archive downloaded with a browser is put in quarantine, and so is
+the `vesperctl` extracted from it. `vesperctl` is not signed with an Apple
+Developer ID, so macOS stops it at once: the shell prints only
+`zsh: killed vesperctl version`. Once the checksum prints `OK`, remove the
+quarantine from that file only:
+
+```sh
+sudo xattr -d com.apple.quarantine /usr/local/bin/vesperctl
+```
+
+`curl` and `gh release download` do not put files in quarantine.
+
 ## 4. Create a preview
 
 ```sh

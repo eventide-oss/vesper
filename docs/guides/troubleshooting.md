@@ -330,6 +330,29 @@ Check that the port of the preview is the port the application listens on,
 that its environment variables are the ones it expects, and that the image is
 the build you meant to run.
 
+### vesperctl is killed on macOS
+
+Every `vesperctl` command stops with `zsh: killed`, and exit code 137, before
+it prints anything. The archive was downloaded with a browser: macOS put it in
+quarantine, and the `vesperctl` extracted from it too. Gatekeeper refuses to
+run a quarantined binary that is not signed with an Apple Developer ID.
+
+```sh
+xattr -l /usr/local/bin/vesperctl      # lists com.apple.quarantine
+```
+
+Check the archive against `checksums.txt` of the release first
+([quickstart](../get-started/quickstart.md#3-install-vesperctl)), then remove
+the quarantine from that file only. Gatekeeper still checks every other file:
+
+```sh
+sudo xattr -d com.apple.quarantine /usr/local/bin/vesperctl
+vesperctl version
+```
+
+To avoid it, download the archive with `curl` or `gh release download`, which
+do not put files in quarantine.
+
 ## Related
 
 - [Cheat sheet](../reference/cheatsheet.md): the everyday commands, including a shorter
